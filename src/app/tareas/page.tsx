@@ -28,7 +28,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <header className="mx-auto mb-1 flex max-w-2xl items-center gap-3">
                 <Link href="/" className="flex min-h-11 items-center text-sm text-stone-500">← Inicio</Link>
                 <h1 className="text-xl font-semibold">Tareas</h1>
-                <Link href="/mapa" className="ml-auto flex min-h-11 items-center text-sm text-emerald-700 underline">Ver mapa</Link>
+                <Link href="/comentarios" className="ml-auto text-sm text-emerald-400 underline">Comentarios</Link>
+                <Link href="/mapa" className="flex min-h-11 items-center text-sm text-emerald-700 underline">Ver mapa</Link>
             </header>
             <TasksView tasks={tasks} access={access} userId={profile.id} focusId={tarea ?? null} />
         </main>

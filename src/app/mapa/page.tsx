@@ -38,8 +38,8 @@ export default async function MapPage({
         <main className="fixed inset-0 flex flex-col gap-2 p-3">
             <header className="flex items-center gap-4">
                 <Link href="/" className="text-sm text-neutral-500 hover:underline">← Inicio</Link>
-                <h1 className="text-xl font-semibold">Mapa del bosque</h1>
-                {access.view && <Link href="/tareas" className="ml-auto text-sm text-emerald-400 underline">Tareas</Link>}
+                <Link href="/comentarios" className="ml-auto text-sm text-emerald-400 underline">Comentarios</Link>
+                {access.view && <Link href="/tareas" className="text-sm text-emerald-400 underline">Tareas</Link>}
             </header>
             <MapView
                 config={data.config}
