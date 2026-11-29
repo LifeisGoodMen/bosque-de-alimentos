@@ -56,18 +56,18 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
     return (
         <div className="mx-auto max-w-2xl space-y-4">
             {/* Formulario / invitación a iniciar sesión */}
-            <section className="rounded-xl border bg-white p-4 shadow-sm">
+            <section className="rounded-2xl border border-line bg-ivory p-4 shadow-sm">
                 {userId ? (
                     <div className="space-y-2">
-                        <label className="block text-sm font-medium">Dejá tu comentario
+                        <label className="block text-sm font-semibold">Dejá tu comentario
                             <textarea rows={3} maxLength={MAX} value={text} onChange={(e) => setText(e.target.value)}
                                 placeholder="Contanos qué te pareció el bosque…"
-                                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-base text-stone-900" />
+                                className="field" />
                         </label>
                         <div className="flex items-center justify-between gap-3">
                             <span className="text-xs text-stone-500">{text.length}/{MAX}</span>
                             <button onClick={publish} disabled={pending || !text.trim()}
-                                className="min-h-11 rounded-lg bg-emerald-700 px-5 text-base font-medium text-white disabled:opacity-40">
+                                className="btn btn-primary px-5">
                                 {pending ? 'Publicando…' : 'Publicar'}
                             </button>
                         </div>
@@ -76,7 +76,7 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
                     <div className="space-y-3 text-center">
                         <p className="text-stone-700">Para comentar, ingresá con tu cuenta de Google. Leer es libre.</p>
                         <button onClick={signIn} disabled={signing}
-                            className="min-h-11 rounded-lg bg-emerald-700 px-5 text-base font-medium text-white disabled:opacity-50">
+                            className="btn btn-primary px-5">
                             {signing ? 'Redirigiendo…' : 'Ingresar con Google para comentar'}
                         </button>
                     </div>
@@ -86,7 +86,7 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
 
             {/* Lista */}
             {comments.length === 0 ? (
-                <p className="rounded-xl border border-dashed p-8 text-center text-stone-500">
+                <p className="rounded-2xl border border-dashed border-stone-400 bg-ivory/60 p-8 text-center text-stone-600">
                     Todavía no hay comentarios. ¡Sé el primero!
                 </p>
             ) : (
@@ -94,13 +94,13 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
                     {comments.map((c) => {
                         const mine = c.author_id === userId
                         return (
-                            <li key={c.id} className="flex gap-3 rounded-xl border bg-white p-3 shadow-sm">
+                            <li key={c.id} className="flex gap-3 rounded-2xl border border-line bg-ivory p-3 shadow-sm">
                                 {c.author_avatar ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={c.author_avatar} alt="" referrerPolicy="no-referrer"
                                         className="h-10 w-10 shrink-0 rounded-full object-cover" />
                                 ) : (
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-straw-2 font-bold text-bark">
                                         {(c.author_name ?? '?').charAt(0).toUpperCase()}
                                     </div>
                                 )}
@@ -112,7 +112,7 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
                                     <p className="mt-0.5 whitespace-pre-wrap break-words text-stone-800">{c.body}</p>
                                     {(canModerate || mine) && (
                                         <button onClick={() => remove(c)} disabled={pending}
-                                            className="mt-1 min-h-9 text-sm text-red-600 disabled:opacity-40">
+                                            className="mt-1 min-h-10 text-sm font-semibold text-red-600 disabled:opacity-40">
                                             🗑 Eliminar
                                         </button>
                                     )}

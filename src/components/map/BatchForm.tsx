@@ -6,7 +6,7 @@ import { fmtNum, toNum } from '@/lib/map/format'
 import type { BatchFormValues, PlantCategory } from '@/types/map'
 import { Panel } from './Panel'
 
-const input = 'mt-0.5 w-full rounded border bg-white px-2 py-1'
+const input = 'field'
 
 interface Props {
     values: BatchFormValues
@@ -76,15 +76,15 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
                     {(error || fitErr) && <p className="text-sm text-red-600">{error ?? fitErr}</p>}
                     <div className="flex gap-2">
                         <button onClick={submit} disabled={pending}
-                            className="flex-1 rounded bg-emerald-700 py-1.5 text-white disabled:opacity-40">
+                            className="btn btn-primary flex-1">
                             {pending ? 'Guardando…' : 'Confirmar'}
                         </button>
-                        <button onClick={onClose} disabled={pending} className="rounded border px-3 py-1.5">Cancelar</button>
+                        <button onClick={onClose} disabled={pending} className="btn">Cancelar</button>
                     </div>
                 </>
             }
         >
-            <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800">
                 Tocá el mapa o arrastrá el marcador para ubicar el <b>inicio</b> del lote (cerca de la puerta). La vista previa muestra todas las plantas.
             </p>
 
@@ -110,12 +110,12 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
                 <textarea rows={2} className={input} value={values.notes} onChange={(e) => set('notes', e.target.value)} />
             </label>
 
-            <section className="space-y-2 rounded border bg-stone-50 p-2">
-                <h3 className="text-xs font-semibold uppercase text-stone-500">Líneas de cultivo</h3>
+            <section className="space-y-2 rounded-xl border border-line bg-paper p-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Líneas de cultivo</h3>
                 <div className="flex gap-2 text-sm">
                     {(['1', '2'] as const).map((n) => (
                         <button key={n} type="button" onClick={() => set('lines', n)}
-                            className={`flex-1 rounded border py-1 ${values.lines === n ? 'border-emerald-700 bg-emerald-50 font-medium' : 'bg-white'}`}>
+                            className={`btn flex-1 ${values.lines === n ? 'border-forest bg-emerald-50' : ''}`}>
                             {n} {n === '1' ? 'línea' : 'líneas'}
                         </button>
                     ))}
@@ -144,8 +144,8 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
                 )}
             </section>
 
-            <section className="space-y-2 rounded border bg-stone-50 p-2">
-                <h3 className="text-xs font-semibold uppercase text-stone-500">Posición</h3>
+            <section className="space-y-2 rounded-xl border border-line bg-paper p-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Posición</h3>
                 <label className="block text-sm">Cantero
                     <select className={input} value={values.bed_code} onChange={(e) => set('bed_code', e.target.value)}>
                         {beds.map((b) => <option key={b.code} value={b.code}>{bedLabel(b.code)}</option>)}

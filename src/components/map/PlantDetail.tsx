@@ -38,8 +38,8 @@ export function PlantDetail({ plant, category, canManage, onEdit, onClose }: Pro
                     <>
                         {error && <p className="text-sm text-red-600">{error}</p>}
                         <div className="flex gap-2">
-                            <button onClick={onEdit} disabled={pending} className="flex-1 rounded border py-1.5">Editar / mover</button>
-                            <button onClick={remove} disabled={pending} className="rounded border border-red-300 px-3 py-1.5 text-red-600">
+                            <button onClick={onEdit} disabled={pending} className="btn flex-1">Editar / mover</button>
+                            <button onClick={remove} disabled={pending} className="btn btn-danger">
                                 Eliminar
                             </button>
                         </div>
@@ -48,12 +48,12 @@ export function PlantDetail({ plant, category, canManage, onEdit, onClose }: Pro
             }
         >
             <div>
-                <div className="text-lg font-semibold leading-tight">{plant.common_name}</div>
+                <div className="font-display text-xl font-semibold leading-tight text-forest">{plant.common_name}</div>
                 {plant.scientific_name && <div className="italic text-stone-600">{plant.scientific_name}</div>}
             </div>
 
             {category && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-semibold">
                     <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: category.color }} />
                     {category.name}
                 </span>
@@ -69,7 +69,7 @@ export function PlantDetail({ plant, category, canManage, onEdit, onClose }: Pro
             {plant.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                     {plant.tags.map((t) => (
-                        <span key={t} className="rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700">#{t}</span>
+                        <span key={t} className="rounded-md bg-straw-2/60 px-2 py-0.5 text-xs font-medium text-bark">#{t}</span>
                     ))}
                 </div>
             )}

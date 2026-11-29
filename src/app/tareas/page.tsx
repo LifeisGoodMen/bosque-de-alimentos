@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { PageHeader } from '@/components/PageHeader'
 import { redirect } from 'next/navigation'
 import { getCurrentProfile, taskAccess } from '@/lib/auth'
 import { getTasks } from '@/lib/tasks/queries'
@@ -17,20 +17,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         tasks = await getTasks()
     } catch (e) {
         return (
-            <main className="min-h-dvh bg-stone-50 p-4 text-stone-900">
+            <main className="min-h-dvh bg-paper p-4 text-ink">
                 <p className="rounded-lg bg-red-50 p-3 text-red-700">No se pudieron cargar las tareas: {(e as Error).message}</p>
             </main>
         )
     }
 
     return (
-        <main className="min-h-dvh bg-stone-50 px-3 pb-6 pt-3 text-stone-900">
-            <header className="mx-auto mb-1 flex max-w-2xl items-center gap-3">
-                <Link href="/" className="flex min-h-11 items-center text-sm text-stone-500">← Inicio</Link>
-                <h1 className="text-xl font-semibold">Tareas</h1>
-                <Link href="/comentarios" className="ml-auto text-sm text-emerald-400 underline">Comentarios</Link>
-                <Link href="/mapa" className="flex min-h-11 items-center text-sm text-emerald-700 underline">Ver mapa</Link>
-            </header>
+        <main className="min-h-dvh bg-paper px-3 pb-6 pt-3 text-ink">
+            <PageHeader current="tareas" showTasks />
+            <h1 className="mx-auto mb-1 mt-4 max-w-2xl text-3xl font-semibold">Tareas</h1>
             <TasksView tasks={tasks} access={access} userId={profile.id} focusId={tarea ?? null} />
         </main>
     )

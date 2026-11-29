@@ -1,35 +1,229 @@
 @import "tailwindcss";
 
+/* =====================================================================
+   BOSQUE DE ALIMENTOS · PANEL DE CONTROL DE DISEÑO
+   Para cambiar colores editá SOLO el bloque ":root" de abajo.
+   Todo lo demás (tonos claros, oscuros, estados, bordes) se calcula solo
+   a partir de estos valores.
+
+   Regla 60 / 30 / 10
+     60 %  fondos cálidos claros  (paper, ivory, straw)
+     30 %  estructura natural     (forest, bark, ink)
+     10 %  acentos frutales       (mandarin, tomato, lemon, plum, river)
+   ===================================================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* ---- A) FONDOS (60 %) ---- */
+  --paper:   #F7F4EC;  /* fondo de página: papel kraft / lino */
+  --ivory:   #FFFDF9;  /* tarjetas, paneles, campos */
+  --line:    #D6CFC2;  /* bordes nítidos */
+  --straw:   #D8BE8A;  /* cantero / mulch */
+  --straw-2: #E3CFA3;  /* cantero, variante clara */
+
+  /* ---- B) ESTRUCTURA (30 %) ---- */
+  --forest:  #234E36;  /* verde bosque: botón principal, encabezados */
+  --bark:    #5C4033;  /* tierra / corteza */
+  --ink:     #2A241E;  /* texto principal */
+  --muted:   #6F6556;  /* texto secundario (5,6:1 sobre marfil) */
+
+  /* ---- C) ACENTOS FRUTALES (10 %) ---- */
+  --mandarin: #D96B27; /* destacar / foco (solo relleno o borde, no texto) */
+  --tomato:   #C83E3B; /* peligro, vencida, eliminar */
+  --lemon:    #D99B26; /* aviso, vence pronto */
+  --plum:     #6D4C7D; /* en revisión */
+  --river:    #2B6A99; /* en proceso, selección en el mapa */
+
+  /* ---- C2) MAPA ---- */
+  --grass:    #DCE7CB;  /* el campo alrededor del cerco */
+  --bed-edge: #A8915C;  /* borde de los canteros */
+  --select:   var(--river); /* selección en el mapa (cantero, planta, lote, pin) */
+
+  /* ---- D) SIGNIFICADO: qué color usa cada estado de tarea ----
+     (se aplican en el Paso 3; cambiá acá y cambia toda la app) */
+  --status-not-started: #7A7060;
+  --status-in-progress: var(--river);
+  --status-in-review:   var(--plum);
+  --status-completed:   var(--forest);
+  --alert-overdue:      var(--tomato);
+  --alert-soon:         var(--lemon);
+
+  /* ---- E) Alias semánticos ---- */
+  --surface-page: var(--paper);
+  --surface-card: var(--ivory);
+  --border-card:  var(--line);
+  --text-main:    var(--ink);
+  --text-heading: var(--forest);
+  --action:       var(--forest);
+  --action-hover: color-mix(in srgb, var(--forest) 78%, black);
+  --focus-ring:   var(--mandarin);
 }
 
+/* ---- Tailwind: expone los tokens como clases ----
+   Clases nuevas: bg-paper, bg-ivory, border-line, text-forest, text-ink,
+                  bg-straw, text-bark, bg-mandarin, bg-tomato, bg-lemon,
+                  bg-plum, bg-river
+   Puente: la app ya usa stone-*, emerald-*, red-*, amber-*, violet-*, blue-*.
+   Esas clases se re-pintan desde los tokens de arriba. Los tonos claros se
+   mezclan con marfil y los oscuros con negro, así siguen a tu paleta.
+   Se irán reemplazando por los nombres nuevos en los pasos 2-4. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans:    var(--font-nunito);
+  --font-display: var(--font-fraunces);
+
+  --color-paper:    var(--paper);
+  --color-ivory:    var(--ivory);
+  --color-line:     var(--line);
+  --color-straw:    var(--straw);
+  --color-straw-2:  var(--straw-2);
+  --color-forest:   var(--forest);
+  --color-bark:     var(--bark);
+  --color-ink:      var(--ink);
+  --color-mandarin: var(--mandarin);
+  --color-tomato:   var(--tomato);
+  --color-lemon:    var(--lemon);
+  --color-plum:     var(--plum);
+  --color-river:    var(--river);
+  --color-grass:    var(--grass);
+  --color-muted:    var(--muted);
+  --color-action-hover: var(--action-hover);
+
+  /* blanco = marfil */
+  --color-white: var(--ivory);
+
+  /* neutros cálidos (stone y neutral comparten escala) */
+  --color-stone-50:  var(--paper);
+  --color-stone-100: #EFE9DA;
+  --color-stone-200: #E4DDCC;
+  --color-stone-300: var(--line);
+  --color-stone-400: #A39A8A;
+  --color-stone-500: var(--muted);
+  --color-stone-600: #5C5245;
+  --color-stone-700: #4A4036;
+  --color-stone-800: #3A322A;
+  --color-stone-900: var(--ink);
+  --color-neutral-50:  var(--paper);
+  --color-neutral-500: var(--muted);
+  --color-neutral-600: #5C5245;
+  --color-neutral-900: var(--ink);
+
+  /* emerald → forest */
+  --color-emerald-50:  color-mix(in srgb, var(--forest) 9%, var(--ivory));
+  --color-emerald-100: color-mix(in srgb, var(--forest) 19%, var(--ivory));
+  --color-emerald-400: color-mix(in srgb, var(--forest) 88%, var(--paper));
+  --color-emerald-600: color-mix(in srgb, var(--forest) 92%, var(--paper));
+  --color-emerald-700: var(--forest);
+  --color-emerald-800: color-mix(in srgb, var(--forest) 78%, black);
+
+  /* red → tomate */
+  --color-red-50:  color-mix(in srgb, var(--tomato) 9%, var(--ivory));
+  --color-red-100: color-mix(in srgb, var(--tomato) 20%, var(--ivory));
+  --color-red-300: color-mix(in srgb, var(--tomato) 55%, var(--ivory));
+  --color-red-600: color-mix(in srgb, var(--tomato) 88%, black);
+  --color-red-700: color-mix(in srgb, var(--tomato) 80%, black);
+  --color-red-800: color-mix(in srgb, var(--tomato) 66%, black);
+
+  /* amber → limón */
+  --color-amber-50:  color-mix(in srgb, var(--lemon) 12%, var(--ivory));
+  --color-amber-100: color-mix(in srgb, var(--lemon) 28%, var(--ivory));
+  --color-amber-300: color-mix(in srgb, var(--lemon) 65%, var(--ivory));
+  --color-amber-500: var(--lemon);
+  --color-amber-700: color-mix(in srgb, var(--lemon) 52%, black);
+  --color-amber-800: color-mix(in srgb, var(--lemon) 42%, black);
+
+  /* violet → ciruela */
+  --color-violet-100: color-mix(in srgb, var(--plum) 15%, var(--ivory));
+  --color-violet-600: var(--plum);
+  --color-violet-700: color-mix(in srgb, var(--plum) 82%, black);
+  --color-violet-800: color-mix(in srgb, var(--plum) 62%, black);
+
+  /* blue → río (en proceso / selección) */
+  --color-blue-100: color-mix(in srgb, var(--river) 16%, var(--ivory));
+  --color-blue-500: var(--river);
+  --color-blue-600: var(--river);
+  --color-blue-800: color-mix(in srgb, var(--river) 62%, black);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ---- 4) Base global ---- */
+/* Tailwind 4 dibuja los bordes con el color del texto (negro). Acá los
+   dejamos siempre con el color de línea de la paleta. */
+*, ::after, ::before, ::backdrop { border-color: var(--line); }
+
+html {
+  color-scheme: light;           /* sin modo oscuro: se lee mejor al sol */
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--surface-page);
+  color: var(--text-main);
+  font-family: var(--font-nunito), system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@media (max-width: 639px) {
+h1, h2, h3 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  color: var(--text-heading);
+  letter-spacing: -0.01em;
+}
 
-  input,
-  select,
-  textarea {
-    font-size: 16px;
+/* Foco visible y consistente (teclado y lectores) */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection { background: var(--straw-2); color: var(--ink); }
+
+/* Botones y links: respuesta táctil sin saltos */
+button, a { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s; }
+button:not(:disabled):active { transform: scale(0.98); }
+button:disabled { cursor: not-allowed; }
+
+/* Campos: evita el zoom automático de Safari en iPhone */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px; }
+}
+
+/* Respeta a quien pide menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+
+/* ---- 5) Componentes reutilizables (botones, campos) ----
+   Se usan como clases: "btn", "btn btn-primary", "btn btn-danger", "field".
+   Cambiar acá cambia TODOS los botones y campos de la app.
+   Están en @layer components, así que una clase de Tailwind las puede ajustar
+   (ej. "btn flex-1"). Alto mínimo 44 px = cómodo para el pulgar. */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    min-height: 2.75rem; padding: 0 1rem;
+    border: 1px solid var(--line); border-radius: .75rem;
+    background: var(--ivory); color: var(--ink);
+    font-size: 1rem; font-weight: 600; line-height: 1.2; text-align: center;
   }
+  .btn:hover:not(:disabled) { border-color: var(--forest); }
+  .btn:disabled { opacity: .45; }
+  .btn-primary { background: var(--action); border-color: var(--action); color: var(--ivory); }
+  .btn-primary:hover:not(:disabled) { background: var(--action-hover); border-color: var(--action-hover); }
+  .btn-info    { background: var(--status-in-progress); border-color: var(--status-in-progress); color: var(--ivory); }
+  .btn-review  { background: var(--status-in-review);   border-color: var(--status-in-review);   color: var(--ivory); }
+  .btn-info:hover:not(:disabled), .btn-review:hover:not(:disabled) { filter: brightness(.9); }
+  .btn-danger  {
+    color: color-mix(in srgb, var(--tomato) 80%, black);
+    border-color: color-mix(in srgb, var(--tomato) 55%, var(--ivory));
+  }
+  .btn-danger:hover:not(:disabled) { border-color: var(--tomato); background: color-mix(in srgb, var(--tomato) 9%, var(--ivory)); }
+
+  .field {
+    display: block; width: 100%; min-height: 2.75rem; margin-top: .25rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--line); border-radius: .65rem;
+    background: var(--ivory); color: var(--ink);
+  }
+  .field:focus { border-color: var(--forest); }
+  .field::placeholder { color: var(--muted); opacity: .8; }
 }

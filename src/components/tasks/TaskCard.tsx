@@ -29,7 +29,7 @@ export function TaskCard({
 
     const meta = STATUS_META[task.status]
     const alert = today ? dateAlert(task, today) : null
-    const stripe = alert?.level === 'overdue' ? '#dc2626' : alert?.level === 'soon' ? '#f59e0b' : meta.dot
+    const stripe = alert?.level === 'overdue' ? 'var(--alert-overdue)' : alert?.level === 'soon' ? 'var(--alert-soon)' : meta.dot
     const locked = task.status === 'in_review' || task.status === 'completed'
     const showMapLink = !!task.pin && task.status !== 'completed'
 
@@ -38,12 +38,12 @@ export function TaskCard({
             ref={ref}
             className={`overflow-hidden rounded-xl border shadow-sm ${alert?.level === 'overdue' ? 'border-red-300 bg-red-50'
                 : alert?.level === 'soon' ? 'border-amber-300 bg-amber-50'
-                    : 'border-stone-200 bg-white'} ${autoOpen ? 'ring-2 ring-blue-500' : ''}`}
+                    : 'border-line bg-ivory'} ${autoOpen ? 'ring-2 ring-blue-500' : ''}`}
             style={{ borderLeft: `8px solid ${stripe}` }}
         >
             <div className="flex items-start gap-1 p-3">
                 <button onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left">
-                    <h3 className="text-base font-semibold leading-snug">{task.title}</h3>
+                    <h3 className="text-lg font-semibold leading-snug">{task.title}</h3>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
                         <span className={`rounded-full px-2 py-0.5 font-medium ${meta.badge}`}>{meta.label}</span>
                         {alert && (
@@ -78,7 +78,7 @@ export function TaskCard({
             {showMapLink && (
                 <div className="px-3 pb-3">
                     <Link href={`/mapa?tarea=${task.id}`}
-                        className="flex min-h-11 items-center justify-center rounded-lg border bg-white text-base text-emerald-800">
+                        className="btn w-full text-forest">
                         📍 Ver en el mapa
                     </Link>
                 </div>
@@ -91,15 +91,15 @@ export function TaskCard({
                     {task.start_date_min && <p><span className="text-stone-500">No empezar antes del</span> {fmtDate(task.start_date_min)}</p>}
                     {canManage && task.status !== 'completed' && (
                         <Link href={`/mapa?ubicar=${task.id}`}
-                            className="flex min-h-11 items-center justify-center rounded-lg border bg-white text-base">
+                            className="btn w-full">
                             📍 {task.pin ? 'Mover pin en el mapa' : 'Ubicar en el mapa'}
                         </Link>
                     )}
                     {canManage && (
                         <div className="flex gap-2 pt-1">
-                            <button onClick={onEdit} disabled={busy} className="min-h-11 flex-1 rounded-lg border text-base">Editar</button>
+                            <button onClick={onEdit} disabled={busy} className="btn flex-1">Editar</button>
                             <button onClick={onDelete} disabled={busy}
-                                className="min-h-11 rounded-lg border border-red-300 px-4 text-base text-red-600">Eliminar</button>
+                                className="btn btn-danger">Eliminar</button>
                         </div>
                     )}
                 </div>

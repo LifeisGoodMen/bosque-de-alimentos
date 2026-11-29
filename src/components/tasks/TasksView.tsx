@@ -56,11 +56,11 @@ export function TasksView({ tasks, access, userId, focusId }: Props) {
     return (
         <div className="mx-auto max-w-2xl">
             {/* Pestañas con scroll horizontal */}
-            <div className="sticky top-0 z-10 -mx-3 overflow-x-auto bg-stone-50 px-3 py-2">
+            <div className="sticky top-0 z-10 -mx-3 overflow-x-auto bg-paper px-3 py-2">
                 <div className="flex w-max gap-2">
                     {tabs.map((t) => (
                         <button key={t.key} onClick={() => setTab(t.key)}
-                            className={`min-h-11 whitespace-nowrap rounded-full border px-4 text-sm ${tab === t.key ? 'border-emerald-700 bg-emerald-700 font-medium text-white' : 'bg-white text-stone-700'}`}>
+                            className={`min-h-11 whitespace-nowrap rounded-full border px-4 text-sm ${tab === t.key ? 'border-forest bg-forest font-semibold text-white' : 'border-line bg-ivory font-medium text-ink hover:border-forest'}`}>
                             {t.label} <span className="opacity-70">({t.list.length})</span>
                         </button>
                     ))}
@@ -75,7 +75,7 @@ export function TasksView({ tasks, access, userId, focusId }: Props) {
 
             <div className="space-y-3 pb-28">
                 {current.list.length === 0 ? (
-                    <p className="rounded-xl border border-dashed p-8 text-center text-stone-500">No hay tareas en esta vista.</p>
+                    <p className="rounded-2xl border border-dashed border-stone-400 bg-ivory/60 p-8 text-center text-stone-600">No hay tareas en esta vista.</p>
                 ) : (
                     current.list.map((t) => (
                         <TaskCard key={t.id} task={t} today={today} userId={userId}
@@ -93,7 +93,7 @@ export function TasksView({ tasks, access, userId, focusId }: Props) {
 
             {access.manage && (
                 <button onClick={() => setEditing('new')}
-                    className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-20 min-h-14 rounded-full bg-emerald-700 px-5 text-base font-medium text-white shadow-lg">
+                    className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-20 min-h-14 rounded-full bg-forest px-5 text-base font-semibold text-white shadow-lg hover:bg-action-hover">
                     ＋ Nueva tarea
                 </button>
             )}

@@ -40,15 +40,15 @@ export function PinDetail({ task, canManage, canExecute, userId, onMove, onClose
             footer={
                 canManage ? (
                     <div className="flex gap-2">
-                        <button onClick={onMove} disabled={pending} className="min-h-11 flex-1 rounded-lg border text-base">📍 Mover pin</button>
+                        <button onClick={onMove} disabled={pending} className="btn flex-1">📍 Mover pin</button>
                         <button onClick={removePin} disabled={pending}
-                            className="min-h-11 rounded-lg border border-red-300 px-3 text-base text-red-600">Quitar pin</button>
+                            className="btn btn-danger">Quitar pin</button>
                     </div>
                 ) : undefined
             }
         >
             <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1 text-lg font-semibold leading-tight">{task.title}</div>
+                <div className="min-w-0 flex-1 font-display text-xl font-semibold leading-tight text-forest">{task.title}</div>
                 {task.is_priority && <span className="text-xl">⭐</span>}
             </div>
 
@@ -71,7 +71,7 @@ export function PinDetail({ task, canManage, canExecute, userId, onMove, onClose
             {error && <p className="text-sm text-red-600">{error}</p>}
 
             <Link href={`/tareas?tarea=${task.id}`}
-                className="flex min-h-11 items-center justify-center rounded-lg border bg-white text-base text-emerald-800">
+                className="btn w-full text-forest">
                 📋 Ver en Tareas
             </Link>
         </Panel>

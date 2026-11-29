@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { PageHeader } from '@/components/PageHeader'
 import { getBatches, getCategories, getPlants, getTerrainConfig } from '@/lib/map/queries'
 import { getTasks } from '@/lib/tasks/queries'
 import { canEditTerrain, canManageMap, getCurrentProfile, taskAccess } from '@/lib/auth'
@@ -36,11 +36,8 @@ export default async function MapPage({
 
     return (
         <main className="fixed inset-0 flex flex-col gap-2 p-3">
-            <header className="flex items-center gap-4">
-                <Link href="/" className="text-sm text-neutral-500 hover:underline">← Inicio</Link>
-                <Link href="/comentarios" className="ml-auto text-sm text-emerald-400 underline">Comentarios</Link>
-                {access.view && <Link href="/tareas" className="text-sm text-emerald-400 underline">Tareas</Link>}
-            </header>
+            <PageHeader current="mapa" showTasks={access.view} width="max-w-none" compact />
+            <h1 className="sr-only">Mapa del bosque</h1>
             <MapView
                 config={data.config}
                 plants={data.plants}

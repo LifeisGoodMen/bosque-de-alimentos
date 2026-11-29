@@ -15,9 +15,9 @@ export function UsersTable({ profiles, currentUserId }: { profiles: Profile[]; c
     return (
         <div className="space-y-2">
             {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
-            <div className="overflow-x-auto rounded-xl border">
+            <div className="overflow-x-auto rounded-2xl border border-line bg-ivory">
                 <table className={`w-full text-sm ${pending ? 'opacity-60' : ''}`}>
-                    <thead className="bg-neutral-50 text-left text-neutral-900">
+                    <thead className="bg-straw-2/40 text-left text-ink">
                         <tr>
                             <th className="p-3">Usuario</th>
                             <th className="p-3">Rol</th>
@@ -42,7 +42,7 @@ export function UsersTable({ profiles, currentUserId }: { profiles: Profile[]; c
                                     <td className="p-3">
                                         <select value={p.role} disabled={isSelf || pending}
                                             onChange={(e) => run(() => setRole(p.id, e.target.value as AppRole))}
-                                            className="rounded border px-2 py-1">
+                                            className="field mt-0 w-auto">
                                             <option value="visitor">Visitante</option>
                                             <option value="user">Usuario</option>
                                             <option value="admin">Admin</option>
@@ -57,7 +57,7 @@ export function UsersTable({ profiles, currentUserId }: { profiles: Profile[]; c
                                     ))}
                                     <td className="p-3 text-right">
                                         {!isSelf && (
-                                            <button disabled={pending} className="text-red-600 hover:underline"
+                                            <button disabled={pending} className="min-h-9 font-semibold text-red-600 hover:underline"
                                                 onClick={() => confirm(`¿Revocar acceso a ${p.email}?`) && run(() => revokeAccess(p.id))}>
                                                 Revocar
                                             </button>

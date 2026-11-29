@@ -1,10 +1,10 @@
 import type { Task, TaskStatus } from '@/types/tasks'
 
 export const STATUS_META: Record<TaskStatus, { label: string; badge: string; dot: string }> = {
-    not_started: { label: 'Sin iniciar', badge: 'bg-stone-100 text-stone-700', dot: '#78716c' },
-    in_progress: { label: 'En proceso', badge: 'bg-blue-100 text-blue-800', dot: '#2563eb' },
-    in_review: { label: 'Pendiente de revisión', badge: 'bg-violet-100 text-violet-800', dot: '#7c3aed' },
-    completed: { label: 'Terminada', badge: 'bg-emerald-100 text-emerald-800', dot: '#059669' },
+    not_started: { label: 'Sin iniciar', badge: 'bg-stone-100 text-stone-700', dot: 'var(--status-not-started)' },
+    in_progress: { label: 'En proceso', badge: 'bg-blue-100 text-blue-800', dot: 'var(--status-in-progress)' },
+    in_review: { label: 'Pendiente de revisión', badge: 'bg-violet-100 text-violet-800', dot: 'var(--status-in-review)' },
+    completed: { label: 'Terminada', badge: 'bg-emerald-100 text-emerald-800', dot: 'var(--status-completed)' },
 }
 
 export type DateAlert = { level: 'overdue' | 'soon'; text: string } | null

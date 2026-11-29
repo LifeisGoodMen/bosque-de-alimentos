@@ -19,23 +19,23 @@ export function StatusActions({ task, canManage, canExecute, userId, busy, onSta
             <div className={`flex flex-wrap gap-2 ${className}`}>
                 {task.status === 'not_started' ? (
                     <button onClick={() => onStatus('in_progress')} disabled={busy}
-                        className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-base font-medium text-white disabled:opacity-50">
+                        className="btn btn-info flex-1">
                         ▶ Empezar
                     </button>
                 ) : (
                     <button onClick={() => onStatus('not_started')} disabled={busy}
-                        className="min-h-11 rounded-lg border bg-white px-3 text-base text-stone-700 disabled:opacity-50">
+                        className="btn">
                         ↩ Sin iniciar
                     </button>
                 )}
                 {canManage ? (
                     <button onClick={() => onStatus('completed')} disabled={busy}
-                        className="min-h-11 flex-1 rounded-lg bg-emerald-700 px-3 text-base font-medium text-white disabled:opacity-50">
+                        className="btn btn-primary flex-1">
                         ✔ Completar
                     </button>
                 ) : (
                     <button onClick={() => onStatus('in_review')} disabled={busy}
-                        className="min-h-11 flex-1 rounded-lg bg-violet-600 px-3 text-base font-medium text-white disabled:opacity-50">
+                        className="btn btn-review flex-1">
                         ✔ Marcar completada
                     </button>
                 )}
@@ -47,11 +47,11 @@ export function StatusActions({ task, canManage, canExecute, userId, busy, onSta
         return (
             <div className={`flex gap-2 ${className}`}>
                 <button onClick={() => onStatus('completed')} disabled={busy}
-                    className="min-h-11 flex-1 rounded-lg bg-emerald-700 px-3 text-base font-medium text-white disabled:opacity-50">
+                    className="btn btn-primary flex-1">
                     ✔ Aprobar
                 </button>
                 <button onClick={() => onStatus('in_progress')} disabled={busy}
-                    className="min-h-11 flex-1 rounded-lg border bg-white px-3 text-base text-stone-700 disabled:opacity-50">
+                    className="btn flex-1">
                     ↩ Devolver
                 </button>
             </div>
@@ -64,7 +64,7 @@ export function StatusActions({ task, canManage, canExecute, userId, busy, onSta
                 <p className="text-sm text-violet-700">Esperando aprobación de un gestor.</p>
                 {canExecute && isMine && (
                     <button onClick={() => onStatus('in_progress')} disabled={busy}
-                        className="min-h-11 w-full rounded-lg border bg-white text-base text-stone-700 disabled:opacity-50">
+                        className="btn w-full">
                         ↩ Deshacer (volver a En proceso)
                     </button>
                 )}
@@ -76,7 +76,7 @@ export function StatusActions({ task, canManage, canExecute, userId, busy, onSta
         return (
             <div className={className}>
                 <button onClick={() => onStatus('in_progress')} disabled={busy}
-                    className="min-h-11 w-full rounded-lg border bg-white text-base text-stone-700 disabled:opacity-50">
+                    className="btn w-full">
                     ↺ Reabrir
                 </button>
             </div>

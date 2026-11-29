@@ -32,16 +32,16 @@ function Row({ cat }: { cat?: PlantCategory }) {
     return (
         <div className="space-y-1">
             <div className="flex items-center gap-2">
-                <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-8 w-9 shrink-0" />
+                <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-11 w-11 shrink-0 cursor-pointer rounded-lg" />
                 <input value={name} onChange={(e) => setName(e.target.value)}
                     placeholder={cat ? '' : 'Nueva categoría…'}
-                    className="min-w-0 flex-1 rounded border bg-white px-2 py-1 text-sm" />
+                    className="field mt-0 min-w-0 flex-1" />
                 <button onClick={save} disabled={pending || !dirty}
-                    className="rounded bg-emerald-700 px-2 py-1 text-sm text-white disabled:opacity-30">
+                    className="btn btn-primary px-3">
                     {cat ? '✔' : '＋'}
                 </button>
                 {cat && (
-                    <button onClick={remove} disabled={pending} className="text-sm text-red-600 disabled:opacity-30">🗑</button>
+                    <button onClick={remove} disabled={pending} className="h-11 w-11 text-lg text-red-600 disabled:opacity-30">🗑</button>
                 )}
             </div>
             {err && <p className="text-xs text-red-600">{err}</p>}

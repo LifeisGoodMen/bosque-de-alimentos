@@ -48,7 +48,7 @@ const stop = {
     onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
     onClick: (e: React.MouseEvent) => e.stopPropagation(),
 }
-const tbtn = 'min-h-10 shrink-0 whitespace-nowrap rounded-lg border bg-white px-3 text-sm text-stone-900 shadow'
+const tbtn = 'min-h-11 shrink-0 whitespace-nowrap rounded-xl border border-line bg-ivory px-3.5 text-sm font-semibold text-ink shadow-sm hover:border-forest'
 
 export function MapView({
     config, canEdit, canManageMap, plants, batches, categories, tasks, access, userId, focusId, placeId,
@@ -167,7 +167,7 @@ export function MapView({
 
     // Vista previa provisional (planta, lote o pin) a partir del formulario abierto
     const preview = useMemo(() => {
-        const colorOf = (id: string) => categories.find((c) => c.id === id)?.color ?? '#6b7280'
+        const colorOf = (id: string) => categories.find((c) => c.id === id)?.color ?? 'var(--muted)'
         if (form) {
             const bed = bedMap.get(form.bed_code)
             const lat = toNum(form.lateral)
@@ -204,7 +204,7 @@ export function MapView({
             return {
                 draft: { bedCode: pinForm.bed_code, lateral: lat, along: al } as Draft,
                 points: [] as { x: number; y: number }[],
-                r: plantRadius(), color: '#7c3aed', isPin: true,
+                r: plantRadius(), color: 'var(--status-in-review)', isPin: true,
             }
         }
         return null
@@ -244,7 +244,7 @@ export function MapView({
             draft={preview?.draft ?? null}
             draftPoints={preview?.points ?? []}
             draftR={preview?.r ?? plantRadius()}
-            draftColor={preview?.color ?? '#6b7280'}
+            draftColor={preview?.color ?? 'var(--muted)'}
             draftIsPin={preview?.isPin ?? false}
             hiddenId={form?.id ?? bform?.id ?? null}
             hiddenPinId={pinForm?.taskId ?? null}
@@ -264,7 +264,7 @@ export function MapView({
             <div data-no-zoom {...stop}
                 className="absolute left-2 right-14 top-7 z-10 flex touch-pan-x items-center gap-2 overflow-x-auto pb-1">
                 <button onClick={() => setFiltersOpen((o) => !o)}
-                    className={`${tbtn} ${filtering ? 'ring-2 ring-blue-500' : ''}`}>
+                    className={`${tbtn} ${filtering ? 'ring-2 ring-river' : ''}`}>
                     ⚙ Filtros{filtering ? ` (${filterCats.length + filterTags.length})` : ''} {filtersOpen ? '▲' : '▼'}
                 </button>
                 {canManageMap && (
@@ -279,18 +279,18 @@ export function MapView({
             {/* Desplegable de filtros */}
             {filtersOpen && (
                 <div data-no-zoom {...stop}
-                    className="absolute left-2 top-[4.75rem] z-20 max-h-[55%] w-[min(20rem,calc(100%-4rem))] touch-pan-y space-y-3 overflow-y-auto rounded-xl border bg-white p-3 text-stone-900 shadow-lg">
+                    className="absolute left-2 top-[4.75rem] z-20 max-h-[55%] w-[min(20rem,calc(100%-4rem))] touch-pan-y space-y-3 overflow-y-auto rounded-2xl border border-line bg-ivory p-3 text-ink shadow-xl">
                     <div className="flex items-center justify-between">
-                        <b className="text-sm">Filtros</b>
-                        <button onClick={() => setFiltersOpen(false)} className="h-8 w-8 text-stone-500">✕</button>
+                        <h2 className="font-display text-lg font-semibold">Filtros</h2>
+                        <button onClick={() => setFiltersOpen(false)} className="h-11 w-11 text-xl text-stone-500 hover:text-ink" aria-label="Cerrar filtros">✕</button>
                     </div>
 
                     <section className="space-y-1.5">
-                        <h3 className="text-xs font-semibold uppercase text-stone-500">Categorías</h3>
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Categorías</h3>
                         <div className="flex flex-wrap gap-1.5">
                             {categories.map((c) => (
                                 <button key={c.id} onClick={() => setFilterCats(toggle(filterCats, c.id))}
-                                    className={`flex min-h-9 items-center gap-1.5 rounded-full border bg-white px-3 text-sm ${filterCats.includes(c.id) ? 'ring-2 ring-blue-500' : ''}`}>
+                                    className={`flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-ivory px-3 text-sm font-medium ${filterCats.includes(c.id) ? 'ring-2 ring-river' : ''}`}>
                                     <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
                                     {c.name}
                                 </button>
@@ -300,11 +300,11 @@ export function MapView({
 
                     {allTags.length > 0 && (
                         <section className="space-y-1.5">
-                            <h3 className="text-xs font-semibold uppercase text-stone-500">Etiquetas</h3>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Etiquetas</h3>
                             <div className="flex flex-wrap gap-1.5">
                                 {allTags.map((t) => (
                                     <button key={t} onClick={() => setFilterTags(toggle(filterTags, t))}
-                                        className={`min-h-9 rounded-lg bg-stone-100 px-3 text-sm text-stone-700 ${filterTags.includes(t) ? 'ring-2 ring-blue-500' : ''}`}>
+                                        className={`min-h-10 rounded-lg bg-straw-2/60 px-3 text-sm font-medium text-bark ${filterTags.includes(t) ? 'ring-2 ring-river' : ''}`}>
                                         #{t}
                                     </button>
                                 ))}
@@ -314,7 +314,7 @@ export function MapView({
 
                     {filtering && (
                         <button onClick={() => { setFilterCats([]); setFilterTags([]) }}
-                            className="min-h-10 w-full rounded-lg border text-sm">Limpiar filtros</button>
+                            className="btn w-full text-sm">Limpiar filtros</button>
                     )}
                 </div>
             )}

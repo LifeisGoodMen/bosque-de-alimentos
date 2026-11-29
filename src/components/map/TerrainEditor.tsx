@@ -59,25 +59,25 @@ export function TerrainEditor({ saved, draft, onChange }: Props) {
     if (!open) {
         return (
             <button onClick={() => setOpen(true)}
-                className="absolute left-3 top-[4.75rem] z-10 rounded-lg border bg-white px-3 py-1.5 text-sm shadow">
+                className="btn absolute left-3 top-[4.75rem] z-10 text-sm shadow-sm">
                 ⚙ Editar terreno
             </button>
         )
     }
 
     return (
-        <aside data-no-zoom className="absolute inset-x-0 bottom-0 z-10 flex max-h-[60%] flex-col rounded-t-2xl border bg-white text-stone-900 shadow-lg sm:inset-x-auto sm:bottom-auto sm:left-3 sm:top-[4.75rem] sm:max-h-[calc(100%-8rem)] sm:w-80 sm:rounded-xl"
+        <aside data-no-zoom className="absolute inset-x-0 bottom-0 z-10 flex max-h-[60%] flex-col rounded-t-3xl border border-line bg-ivory text-ink shadow-xl sm:inset-x-auto sm:bottom-auto sm:left-3 sm:top-[4.75rem] sm:max-h-[calc(100%-8rem)] sm:w-80 sm:rounded-2xl"
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
             onWheel={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b p-3">
-                <b>Editar terreno</b>
-                <button onClick={() => setOpen(false)} className="text-stone-500">✕</button>
+            <div className="flex items-center justify-between border-b border-line py-1 pl-4 pr-1">
+                <h2 className="font-display text-lg font-semibold">Editar terreno</h2>
+                <button onClick={() => setOpen(false)} className="h-11 w-11 text-xl text-stone-500 hover:text-ink" aria-label="Cerrar">✕</button>
             </div>
 
             <div className="space-y-4 overflow-y-auto p-3">
                 {FIELDS.map((g) => (
                     <section key={g.title} className="space-y-2">
-                        <h3 className="text-xs font-semibold uppercase text-stone-500">{g.title}</h3>
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-bark">{g.title}</h3>
                         {g.items.map((f) => (
                             <label key={f.key} className="block text-sm">
                                 <span className="text-stone-700">{f.label}</span>
@@ -85,14 +85,14 @@ export function TerrainEditor({ saved, draft, onChange }: Props) {
                                     value={raw[f.key] ?? String(draft[f.key]).replace('.', ',')}
                                     onChange={(e) => setNum(f.key, e.target.value)}
                                     placeholder={f.hint}
-                                    className="mt-0.5 w-full rounded border px-2 py-1" />
+                                    className="field" />
                             </label>
                         ))}
                     </section>
                 ))}
 
                 <section className="space-y-2">
-                    <h3 className="text-xs font-semibold uppercase text-stone-500">Colores</h3>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Colores</h3>
                     <label className="flex items-center justify-between text-sm">Canteros
                         <input type="color" value={draft.bed_color} onChange={(e) => onChange({ ...draft, bed_color: e.target.value })} />
                     </label>
@@ -107,11 +107,11 @@ export function TerrainEditor({ saved, draft, onChange }: Props) {
                 {dirty && !msg && <p className="text-xs text-amber-700">Cambios sin guardar (vista previa)</p>}
                 <div className="flex gap-2">
                     <button onClick={save} disabled={pending || !dirty}
-                        className="flex-1 rounded bg-emerald-700 py-1.5 text-white disabled:opacity-40">
+                        className="btn btn-primary flex-1">
                         {pending ? 'Guardando…' : 'Guardar'}
                     </button>
                     <button onClick={discard} disabled={pending || !dirty}
-                        className="rounded border px-3 py-1.5 disabled:opacity-40">Descartar</button>
+                        className="btn">Descartar</button>
                 </div>
             </div>
         </aside>

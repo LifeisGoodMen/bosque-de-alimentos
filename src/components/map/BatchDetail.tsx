@@ -50,21 +50,21 @@ export function BatchDetail({ batch, category, canManage, removeMode, onToggleRe
                     <>
                         {error && <p className="text-sm text-red-600">{error}</p>}
                         <div className="flex gap-2">
-                            <button onClick={onEdit} disabled={pending} className="flex-1 rounded border py-1.5">Editar / mover</button>
+                            <button onClick={onEdit} disabled={pending} className="btn flex-1">Editar / mover</button>
                             <button onClick={empty} disabled={pending}
-                                className="rounded border border-red-300 px-3 py-1.5 text-red-600">Vaciar lote</button>
+                                className="btn btn-danger">Vaciar lote</button>
                         </div>
                     </>
                 ) : undefined
             }
         >
             <div>
-                <div className="text-lg font-semibold leading-tight">{batch.name}</div>
+                <div className="font-display text-xl font-semibold leading-tight text-forest">{batch.name}</div>
                 {batch.scientific_name && <div className="italic text-stone-600">{batch.scientific_name}</div>}
             </div>
 
             {category && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-semibold">
                     <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: category.color }} />
                     {category.name}
                 </span>
@@ -85,16 +85,16 @@ export function BatchDetail({ batch, category, canManage, removeMode, onToggleRe
             {batch.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                     {batch.tags.map((t) => (
-                        <span key={t} className="rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700">#{t}</span>
+                        <span key={t} className="rounded-md bg-straw-2/60 px-2 py-0.5 text-xs font-medium text-bark">#{t}</span>
                     ))}
                 </div>
             )}
             {batch.notes && <p className="whitespace-pre-wrap text-sm text-stone-700">{batch.notes}</p>}
 
             {canManage && (
-                <section className="space-y-2 rounded border bg-stone-50 p-2">
+                <section className="space-y-2 rounded-xl border border-line bg-paper p-3">
                     <button onClick={onToggleRemove}
-                        className={`w-full rounded border py-1.5 text-sm ${removeMode ? 'border-amber-500 bg-amber-100 font-medium' : 'bg-white'}`}>
+                        className={`btn w-full ${removeMode ? 'border-lemon bg-amber-100' : ''}`}>
                         {removeMode ? '✔ Terminar de quitar plantas' : 'Quitar plantas sueltas'}
                     </button>
                     {removeMode && (
@@ -103,7 +103,7 @@ export function BatchDetail({ batch, category, canManage, removeMode, onToggleRe
                         </p>
                     )}
                     {removed > 0 && (
-                        <button onClick={restoreAll} disabled={pending} className="w-full text-sm text-stone-600 underline">
+                        <button onClick={restoreAll} disabled={pending} className="min-h-11 w-full text-sm text-stone-600 underline">
                             Restaurar las {removed} quitadas
                         </button>
                     )}
