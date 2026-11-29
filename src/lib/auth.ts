@@ -17,3 +17,13 @@ export async function requireAdmin(): Promise<Profile> {
     if (profile.role !== 'admin') redirect('/')
     return profile
 }
+
+export async function canEditTerrain(): Promise<boolean> {
+    const p = await getCurrentProfile()
+    return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_edit_terrain))
+}
+
+export async function canManageMap(): Promise<boolean> {
+    const p = await getCurrentProfile()
+    return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_manage_map))
+}

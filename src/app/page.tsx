@@ -6,6 +6,7 @@ export default async function Home() {
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-8">
       <h1 className="text-3xl font-semibold">🌳 Bosque de Alimentos</h1>
+      <Link className="underline" href="/mapa">Ver mapa del bosque</Link>
       {profile ? (
         <>
           <p>
@@ -13,9 +14,7 @@ export default async function Home() {
           </p>
           <div className="flex gap-3">
             {profile.role === 'admin' && (
-              <Link className="underline" href="/admin/users">
-                Administrar usuarios
-              </Link>
+              <Link className="underline" href="/admin/users">Administrar usuarios</Link>
             )}
             <form action="/auth/signout" method="post">
               <button className="underline">Salir</button>
@@ -23,9 +22,9 @@ export default async function Home() {
           </div>
         </>
       ) : (
-        <Link className="underline" href="/login">
-          Ingresar con Google
-        </Link>
+        <div>
+          <Link className="underline" href="/login">Ingresar con Google</Link>
+        </div>
       )}
     </main>
   )

@@ -1,0 +1,37 @@
+import Link from 'next/link'
+import { getCategories, getPlants, getTerrainConfig } from '@/lib/map/queries'
+import { canEditTerrain, canManageMap } from '@/lib/auth'
+import { MapView } from '@/components/map/MapView'
+
+export default async function MapPage() {
+    let data
+    try {
+        const [config, plants, categories] = await Promise.all([getTerrainConfig(), getPlants(), getCategories()])
+        data = { config, plants, categories }
+    } catch (e) {
+        return (
+            <main className="mx-auto max-w-3xl p-6">
+                <p className="rounded bg-red-50 p-3 text-red-700">
+                    No se pudo cargar el mapa: {(e as Error).message}
+                </p>
+            </main>
+        )
+    }
+    const [canEdit, canManage] = await Promise.all([canEditTerrain(), canManageMap()])
+
+    return (
+        <main className="fixed inset-0 flex flex-col gap-2 p-3">
+            <header className="flex items-center gap-4">
+                <Link href="/" className="text-sm text-neutral-500 hover:underline">← Inicio</Link>
+                <h1 className="text-xl font-semibold">Mapa del bosque</h1>
+            </header>
+            <MapView
+                config={data.config}
+                plants={data.plants}
+                categories={data.categories}
+                canEdit={canEdit}
+                canManageMap={canManage}
+            />
+        </main>
+    )
+}
