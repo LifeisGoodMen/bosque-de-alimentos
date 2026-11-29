@@ -57,6 +57,7 @@ export function MapView({ config, canEdit, canManageMap, plants, batches, catego
     const [filterCats, setFilterCats] = useState<string[]>([])
     const [filterTags, setFilterTags] = useState<string[]>([])
     const [err, setErr] = useState<string | null>(null)
+    const [filtersOpen, setFiltersOpen] = useState(false)
 
     // Quitar/restaurar plantas sueltas: se ve al instante y se guarda en segundo plano
     const [optBatches, setOptSlots] = useOptimistic(
@@ -190,36 +191,67 @@ export function MapView({ config, canEdit, canManageMap, plants, batches, catego
         >
             {canEdit && <TerrainEditor saved={config} draft={draftCfg} onChange={setDraftCfg} />}
 
-            {/* Barra superior: acciones + filtros (categorías y etiquetas) */}
-            <div className="absolute left-1/2 top-2 z-10 flex max-w-[55%] -translate-x-1/2 flex-wrap items-center justify-center gap-2" {...stop}>
+            {/* Barra superior: una sola fila con scroll horizontal */}
+            <div data-no-zoom {...stop}
+                className="absolute left-2 right-14 top-7 z-10 flex touch-pan-x items-center gap-2 overflow-x-auto pb-1">
+                <button onClick={() => setFiltersOpen((o) => !o)}
+                    className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border bg-white px-3 text-sm text-stone-900 shadow ${filtering ? 'ring-2 ring-blue-500' : ''}`}>
+                    ⚙ Filtros{filtering ? ` (${filterCats.length + filterTags.length})` : ''} {filtersOpen ? '▲' : '▼'}
+                </button>
                 {canManageMap && (
                     <>
-                        <button onClick={startNewPlant} className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">＋ Planta</button>
-                        <button onClick={startNewBatch} className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">＋ Lote</button>
+                        <button onClick={startNewPlant}
+                            className="min-h-10 shrink-0 whitespace-nowrap rounded-lg border bg-white px-3 text-sm text-stone-900 shadow">＋ Planta</button>
+                        <button onClick={startNewBatch}
+                            className="min-h-10 shrink-0 whitespace-nowrap rounded-lg border bg-white px-3 text-sm text-stone-900 shadow">＋ Lote</button>
                         <button onClick={() => { closePanels(); setSelected(null); setCatsOpen(true) }}
-                            className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">🎨 Categorías</button>
+                            className="min-h-10 shrink-0 whitespace-nowrap rounded-lg border bg-white px-3 text-sm text-stone-900 shadow">🎨 Categorías</button>
                     </>
                 )}
-                {categories.map((c) => (
-                    <button key={c.id} onClick={() => setFilterCats(toggle(filterCats, c.id))}
-                        title="Filtrar por categoría"
-                        className={`flex items-center gap-1 rounded-full border bg-white px-2 py-0.5 text-xs text-stone-800 ${filterCats.includes(c.id) ? 'ring-2 ring-blue-500' : 'opacity-90'}`}>
-                        <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
-                        {c.name}
-                    </button>
-                ))}
-                {allTags.map((t) => (
-                    <button key={t} onClick={() => setFilterTags(toggle(filterTags, t))}
-                        title="Filtrar por etiqueta"
-                        className={`rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700 ${filterTags.includes(t) ? 'ring-2 ring-blue-500' : ''}`}>
-                        #{t}
-                    </button>
-                ))}
-                {filtering && (
-                    <button onClick={() => { setFilterCats([]); setFilterTags([]) }}
-                        className="rounded border bg-white px-2 py-0.5 text-xs text-stone-700">Limpiar filtros</button>
-                )}
             </div>
+
+            {/* Desplegable de filtros */}
+            {filtersOpen && (
+                <div data-no-zoom {...stop}
+                    className="absolute left-2 top-[4.75rem] z-20 max-h-[55%] w-[min(20rem,calc(100%-4rem))] touch-pan-y space-y-3 overflow-y-auto rounded-xl border bg-white p-3 text-stone-900 shadow-lg">
+                    <div className="flex items-center justify-between">
+                        <b className="text-sm">Filtros</b>
+                        <button onClick={() => setFiltersOpen(false)} className="h-8 w-8 text-stone-500">✕</button>
+                    </div>
+
+                    <section className="space-y-1.5">
+                        <h3 className="text-xs font-semibold uppercase text-stone-500">Categorías</h3>
+                        <div className="flex flex-wrap gap-1.5">
+                            {categories.map((c) => (
+                                <button key={c.id} onClick={() => setFilterCats(toggle(filterCats, c.id))}
+                                    className={`flex min-h-9 items-center gap-1.5 rounded-full border bg-white px-3 text-sm ${filterCats.includes(c.id) ? 'ring-2 ring-blue-500' : ''}`}>
+                                    <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
+                                    {c.name}
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+
+                    {allTags.length > 0 && (
+                        <section className="space-y-1.5">
+                            <h3 className="text-xs font-semibold uppercase text-stone-500">Etiquetas</h3>
+                            <div className="flex flex-wrap gap-1.5">
+                                {allTags.map((t) => (
+                                    <button key={t} onClick={() => setFilterTags(toggle(filterTags, t))}
+                                        className={`min-h-9 rounded-lg bg-stone-100 px-3 text-sm text-stone-700 ${filterTags.includes(t) ? 'ring-2 ring-blue-500' : ''}`}>
+                                        #{t}
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+
+                    {filtering && (
+                        <button onClick={() => { setFilterCats([]); setFilterTags([]) }}
+                            className="min-h-10 w-full rounded-lg border text-sm">Limpiar filtros</button>
+                    )}
+                </div>
+            )}
 
             {/* Panel derecho (uno a la vez) */}
             {form ? (

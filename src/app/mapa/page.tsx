@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { getBatches, getCategories, getPlants, getTerrainConfig } from '@/lib/map/queries'
-import { canEditTerrain, canManageMap } from '@/lib/auth'
 import { MapView } from '@/components/map/MapView'
+import { canEditTerrain, canManageMap, taskAccess } from '@/lib/auth'
 
 export default async function MapPage() {
     let data
@@ -19,13 +19,14 @@ export default async function MapPage() {
             </main>
         )
     }
-    const [canEdit, canManage] = await Promise.all([canEditTerrain(), canManageMap()])
+    const [canEdit, canManage, access] = await Promise.all([canEditTerrain(), canManageMap(), taskAccess()])
 
     return (
         <main className="fixed inset-0 flex flex-col gap-2 p-3">
             <header className="flex items-center gap-4">
                 <Link href="/" className="text-sm text-neutral-500 hover:underline">← Inicio</Link>
                 <h1 className="text-xl font-semibold">Mapa del bosque</h1>
+                {access.view && <Link href="/tareas" className="ml-auto text-sm text-emerald-400 underline">Tareas</Link>}
             </header>
             <MapView
                 config={data.config}
