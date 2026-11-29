@@ -29,7 +29,7 @@ export default async function TasksPage() {
                 <h1 className="text-xl font-semibold">Tareas</h1>
                 <Link href="/mapa" className="ml-auto flex min-h-11 items-center text-sm text-emerald-700 underline">Ver mapa</Link>
             </header>
-            <TasksView tasks={tasks} access={access} />
+            <TasksView tasks={tasks} access={access} userId={profile.id} />
         </main>
     )
 }

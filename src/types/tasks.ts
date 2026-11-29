@@ -19,6 +19,7 @@ export interface Task {
     status: TaskStatus
     pin: TaskPin | null             // el pin ya resuelto (viene de map_pins)
     submitted_at: string | null
+    submitted_by: string | null
     approved_at: string | null
     created_at: string
 }

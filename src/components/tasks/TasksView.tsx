@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import type { Task, TaskAccess } from '@/types/tasks'
 import { todayLocal } from '@/lib/tasks/status'
-import { deleteTask, setPriority } from '@/lib/tasks/actions'
+import { changeStatus, deleteTask, setPriority } from '@/lib/tasks/actions'
 import { TaskCard } from './TaskCard'
 import { TaskForm } from './TaskForm'
 
@@ -12,7 +12,7 @@ type Tab = 'not_started' | 'in_progress' | 'in_review' | 'completed' | 'priority
 const byDeadline = (a: Task, b: Task) =>
     (a.end_date_max ?? '9999-99-99').localeCompare(b.end_date_max ?? '9999-99-99')
 
-export function TasksView({ tasks, access }: { tasks: Task[]; access: TaskAccess }) {
+export function TasksView({ tasks, access, userId }: { tasks: Task[]; access: TaskAccess; userId: string }) {
     const [tab, setTab] = useState<Tab>('not_started')
     const [editing, setEditing] = useState<Task | 'new' | null>(null)
     const [today, setToday] = useState('')
@@ -70,7 +70,8 @@ export function TasksView({ tasks, access }: { tasks: Task[]; access: TaskAccess
                     <p className="rounded-xl border border-dashed p-8 text-center text-stone-500">No hay tareas en esta vista.</p>
                 ) : (
                     current.list.map((t) => (
-                        <TaskCard key={t.id} task={t} today={today} canManage={access.manage} busy={pending}
+                        <TaskCard key={t.id} task={t} today={today} canManage={access.manage} busy={pending} canExecute={access.execute} userId={userId}
+                            onStatus={(s) => run(() => changeStatus(t.id, s))}
                             onEdit={() => setEditing(t)}
                             onPriority={() => run(() => setPriority(t.id, !t.is_priority))}
                             onDelete={() => {

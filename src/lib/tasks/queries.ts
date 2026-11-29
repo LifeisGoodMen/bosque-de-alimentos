@@ -5,7 +5,7 @@ interface Row {
     id: string; title: string; description: string; tools: string | null
     start_date_min: string | null; end_date_max: string | null
     alert_days: number; is_priority: boolean; status: TaskStatus
-    submitted_at: string | null; approved_at: string | null; created_at: string
+    submitted_at: string | null; submitted_by: string | null; approved_at: string | null; created_at: string
     map_pins: { id: string; lateral_m: number; along_m: number; beds: { code: string } | null } | null
 }
 
@@ -28,6 +28,7 @@ export async function getTasks(): Promise<Task[]> {
         is_priority: r.is_priority,
         status: r.status,
         submitted_at: r.submitted_at,
+        submitted_by: r.submitted_by,
         approved_at: r.approved_at,
         created_at: r.created_at,
         pin: r.map_pins && r.map_pins.beds

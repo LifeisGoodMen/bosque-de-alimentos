@@ -2,6 +2,8 @@
 import { revalidatePath } from 'next/cache'
 import { getCurrentProfile, taskAccess } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
+import type { TaskStatus } from '@/types/tasks'
+
 
 export type TaskResult = { ok?: boolean; error?: string }
 
@@ -74,6 +76,24 @@ export async function deleteTask(id: string): Promise<TaskResult> {
     if (!(await taskAccess()).manage) return { error: NO_PERM }
     const supabase = await createClient()
     const { data, error } = await supabase.from('tasks').delete().eq('id', id).select('id')
+    if (error) return { error: error.message }
+    if (!data?.length) return { error: 'La base rechazó el cambio (permisos)' }
+    refresh()
+    return { ok: true }
+}
+
+
+const STATUSES: TaskStatus[] = ['not_started', 'in_progress', 'in_review', 'completed']
+
+export async function changeStatus(id: string, status: TaskStatus): Promise<TaskResult> {
+    const access = await taskAccess()
+    if (!access.execute) return { error: 'No tenés permiso para cambiar el estado' }
+    if (!STATUSES.includes(status)) return { error: 'Estado inválido' }
+    // Terminar directamente (o aprobar) solo lo hace un gestor; la base lo vuelve a exigir
+    if (status === 'completed' && !access.manage) return { error: 'Solo un gestor puede aprobar tareas' }
+
+    const supabase = await createClient()
+    const { data, error } = await supabase.from('tasks').update({ status }).eq('id', id).select('id')
     if (error) return { error: error.message }
     if (!data?.length) return { error: 'La base rechazó el cambio (permisos)' }
     refresh()

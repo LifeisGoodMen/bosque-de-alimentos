@@ -9,24 +9,27 @@ interface Props {
     today: string               // vacío hasta que el navegador calcula la fecha
     canManage: boolean
     busy: boolean
+    canExecute: boolean
+    userId: string
+    onStatus: (s: Task['status']) => void
     onEdit: () => void
     onDelete: () => void
     onPriority: () => void
 }
 
-export function TaskCard({ task, today, canManage, busy, onEdit, onDelete, onPriority }: Props) {
+export function TaskCard({ task, today, canManage, canExecute, busy, userId, onEdit, onDelete, onPriority, onStatus }: Props) {
     const [open, setOpen] = useState(false)
     const meta = STATUS_META[task.status]
     const alert = today ? dateAlert(task, today) : null
     const stripe =
         alert?.level === 'overdue' ? '#dc2626' : alert?.level === 'soon' ? '#f59e0b' : meta.dot
-
+    const locked = task.status === 'in_review' || task.status === 'completed'
+    const isMine = task.submitted_by === userId
     return (
         <article
             className={`overflow-hidden rounded-xl border shadow-sm ${alert?.level === 'overdue' ? 'border-red-300 bg-red-50'
                 : alert?.level === 'soon' ? 'border-amber-300 bg-amber-50'
                     : 'border-stone-200 bg-white'}`}
-
             style={{ borderLeft: `8px solid ${stripe}` }}
         >
             <div className="flex items-start gap-1 p-3">
@@ -44,7 +47,7 @@ export function TaskCard({ task, today, canManage, busy, onEdit, onDelete, onPri
                     </div>
                 </button>
 
-                {canManage ? (
+                {canManage && !locked ? (
                     <button onClick={onPriority} disabled={busy}
                         className="h-11 w-11 shrink-0 text-2xl disabled:opacity-40"
                         aria-label={task.is_priority ? 'Quitar prioridad' : 'Marcar prioritaria'}>
@@ -54,6 +57,69 @@ export function TaskCard({ task, today, canManage, busy, onEdit, onDelete, onPri
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center text-2xl">⭐</span>
                 ) : null}
             </div>
+
+            {/* Botones de flujo: visibles sin expandir la tarjeta */}
+            {canExecute && (task.status === 'not_started' || task.status === 'in_progress') && (
+                <div className="flex flex-wrap gap-2 px-3 pb-3">
+                    {task.status === 'not_started' ? (
+                        <button onClick={() => onStatus('in_progress')} disabled={busy}
+                            className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-base font-medium text-white disabled:opacity-50">
+                            ▶ Empezar
+                        </button>
+                    ) : (
+                        <button onClick={() => onStatus('not_started')} disabled={busy}
+                            className="min-h-11 rounded-lg border bg-white px-3 text-base text-stone-700 disabled:opacity-50">
+                            ↩ Sin iniciar
+                        </button>
+                    )}
+                    {canManage ? (
+                        <button onClick={() => onStatus('completed')} disabled={busy}
+                            className="min-h-11 flex-1 rounded-lg bg-emerald-700 px-3 text-base font-medium text-white disabled:opacity-50">
+                            ✔ Completar
+                        </button>
+                    ) : (
+                        <button onClick={() => onStatus('in_review')} disabled={busy}
+                            className="min-h-11 flex-1 rounded-lg bg-violet-600 px-3 text-base font-medium text-white disabled:opacity-50">
+                            ✔ Marcar completada
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {task.status === 'in_review' && canManage && (
+                <div className="flex gap-2 px-3 pb-3">
+                    <button onClick={() => onStatus('completed')} disabled={busy}
+                        className="min-h-11 flex-1 rounded-lg bg-emerald-700 px-3 text-base font-medium text-white disabled:opacity-50">
+                        ✔ Aprobar
+                    </button>
+                    <button onClick={() => onStatus('in_progress')} disabled={busy}
+                        className="min-h-11 flex-1 rounded-lg border bg-white px-3 text-base text-stone-700 disabled:opacity-50">
+                        ↩ Devolver
+                    </button>
+                </div>
+            )}
+
+            {task.status === 'in_review' && !canManage && (
+                <div className="space-y-2 px-3 pb-3">
+                    <p className="text-sm text-violet-700">Esperando aprobación de un gestor.</p>
+                    {canExecute && isMine && (
+                        <button onClick={() => onStatus('in_progress')} disabled={busy}
+                            className="min-h-11 w-full rounded-lg border bg-white text-base text-stone-700 disabled:opacity-50">
+                            ↩ Deshacer (volver a En proceso)
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {canManage && task.status === 'completed' && (
+                <div className="px-3 pb-3">
+                    <button onClick={() => onStatus('in_progress')} disabled={busy}
+                        className="min-h-11 w-full rounded-lg border bg-white text-base text-stone-700 disabled:opacity-50">
+                        ↺ Reabrir
+                    </button>
+                </div>
+            )}
+
 
             {open && (
                 <div className="space-y-2 border-t px-3 py-3 text-sm">

@@ -18,6 +18,7 @@ export function TaskForm({ task, onClose }: { task: Task | null; onClose: () => 
         priority: task?.is_priority ?? false,
     })
     const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((o) => ({ ...o, [k]: val }))
+    const locked = !!task && (task.status === 'in_review' || task.status === 'completed')
 
     const submit = () => {
         setError(null)
@@ -71,9 +72,10 @@ export function TaskForm({ task, onClose }: { task: Task | null; onClose: () => 
                             <input inputMode="numeric" className={field} value={v.alert} onChange={(e) => set('alert', e.target.value)} />
                         </label>
                     )}
-                    <label className="flex min-h-11 items-center gap-3 text-base">
-                        <input type="checkbox" className="h-5 w-5" checked={v.priority} onChange={(e) => set('priority', e.target.checked)} />
-                        ⭐ Tarea prioritaria
+                    <label className={`flex min-h-11 items-center gap-3 text-base ${locked ? 'opacity-50' : ''}`}>
+                        <input type="checkbox" className="h-5 w-5" disabled={locked} checked={v.priority}
+                            onChange={(e) => set('priority', e.target.checked)} />
+                        ⭐ Tarea prioritaria{locked && ' (bloqueada en revisión o terminada)'}
                     </label>
                 </div>
 
