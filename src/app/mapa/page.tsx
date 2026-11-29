@@ -1,13 +1,15 @@
 import Link from 'next/link'
-import { getCategories, getPlants, getTerrainConfig } from '@/lib/map/queries'
+import { getBatches, getCategories, getPlants, getTerrainConfig } from '@/lib/map/queries'
 import { canEditTerrain, canManageMap } from '@/lib/auth'
 import { MapView } from '@/components/map/MapView'
 
 export default async function MapPage() {
     let data
     try {
-        const [config, plants, categories] = await Promise.all([getTerrainConfig(), getPlants(), getCategories()])
-        data = { config, plants, categories }
+        const [config, plants, batches, categories] = await Promise.all([
+            getTerrainConfig(), getPlants(), getBatches(), getCategories(),
+        ])
+        data = { config, plants, batches, categories }
     } catch (e) {
         return (
             <main className="mx-auto max-w-3xl p-6">
@@ -28,6 +30,7 @@ export default async function MapPage() {
             <MapView
                 config={data.config}
                 plants={data.plants}
+                batches={data.batches}
                 categories={data.categories}
                 canEdit={canEdit}
                 canManageMap={canManage}

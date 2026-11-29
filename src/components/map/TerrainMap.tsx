@@ -1,8 +1,9 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Plant, PlantCategory, TerrainConfig } from '@/types/map'
+import type { Batch, Plant, PlantCategory, Sel, TerrainConfig } from '@/types/map'
 import {
-    bedPointToTerrain, computeLayout, findBedAt, terrainPointToBed, type BedRect,
+    batchBounds, batchSlots, bedLimits, bedPointToTerrain, computeLayout, findBedAt,
+    plantRadius, terrainPointToBed, type BedRect,
 } from '@/lib/map/layout'
 
 type View = { k: number; tx: number; ty: number } // k = píxeles por metro
@@ -11,13 +12,19 @@ export interface Draft { bedCode: string; lateral: number; along: number }
 interface Props {
     config: TerrainConfig
     plants: Plant[]
+    batches: Batch[]
     categories: PlantCategory[]
-    selectedPlantId: string | null
-    onSelectPlant: (id: string | null) => void
-    placing: boolean              // formulario abierto: los clics ubican el marcador
-    draft: Draft | null
+    selected: Sel | null
+    onSelect: (s: Sel | null) => void
+    dimmed: Set<string>                 // ids atenuados por los filtros
+    placing: boolean                    // formulario abierto: los clics ubican el marcador
+    draft: Draft | null                 // ancla del marcador provisional
+    draftPoints: { x: number; y: number }[]
+    draftR: number
     draftColor: string
-    hiddenPlantId: string | null  // planta en edición (se dibuja como marcador provisional)
+    hiddenId: string | null             // planta o lote en edición
+    removeMode: boolean                 // quitar plantas sueltas del lote seleccionado
+    onToggleSlot: (batchId: string, slot: number) => void
     onDraftMove: (d: Draft) => void
     children?: React.ReactNode
 }
@@ -35,16 +42,18 @@ function bedTitle(b: BedRect) {
 }
 
 export function TerrainMap({
-    config, plants, categories, selectedPlantId, onSelectPlant,
-    placing, draft, draftColor, hiddenPlantId, onDraftMove, children,
+    config, plants, batches, categories, selected, onSelect, dimmed,
+    placing, draft, draftPoints, draftR, draftColor, hiddenId, removeMode, onToggleSlot,
+    onDraftMove, children,
 }: Props) {
     const layout = useMemo(() => computeLayout(config), [config])
     const bedByCode = useMemo(() => new Map(layout.beds.map((b) => [b.code, b])), [layout])
     const catColor = useMemo(() => new Map(categories.map((c) => [c.id, c.color])), [categories])
+    const removedSets = useMemo(() => new Map(batches.map((b) => [b.id, new Set(b.removed_slots)])), [batches])
 
     const wrapRef = useRef<HTMLDivElement>(null)
     const [view, setView] = useState<View | null>(null)
-    const [selected, setSelected] = useState<string | null>(null)
+    const [selectedBedCode, setSelectedBedCode] = useState<string | null>(null)
     const drag = useRef<{ x: number; y: number } | null>(null)
     const moved = useRef(false)
     const markerDrag = useRef(false)
@@ -76,12 +85,10 @@ export function TerrainMap({
         })
     }, [])
 
-    // Zoom con rueda: listener "no pasivo" para frenar el scroll de la página
     useEffect(() => {
         const el = wrapRef.current
         if (!el) return
         const onWheel = (e: WheelEvent) => {
-            // Sobre un panel, la rueda hace scroll normal
             if ((e.target as HTMLElement).closest('[data-no-zoom]')) return
             e.preventDefault()
             const r = el.getBoundingClientRect()
@@ -96,7 +103,6 @@ export function TerrainMap({
         if (el) zoomAt(el.clientWidth / 2, el.clientHeight / 2, factor)
     }
 
-    // Pantalla → metros del terreno (inversa de translate + scale)
     const toTerrain = (clientX: number, clientY: number) => {
         const el = wrapRef.current
         if (!el || !view) return null
@@ -104,13 +110,19 @@ export function TerrainMap({
         return { x: (clientX - r.left - view.tx) / view.k, y: (clientY - r.top - view.ty) / view.k }
     }
 
+    // Ubica el marcador; si cae cerca del borde, se ajusta hacia adentro del cantero
     const placeAt = (clientX: number, clientY: number) => {
         const p = toTerrain(clientX, clientY)
         if (!p) return
         const bed = findBedAt(layout.beds, p.x, p.y)
         if (!bed) return
-        const { lateral, along } = terrainPointToBed(bed, p.x, p.y)
-        onDraftMove({ bedCode: bed.code, lateral: round2(lateral), along: round2(along) })
+        const raw = terrainPointToBed(bed, p.x, p.y)
+        const lim = bedLimits(bed)
+        onDraftMove({
+            bedCode: bed.code,
+            lateral: round2(clamp(raw.lateral, -lim.maxLateral, lim.maxLateral)),
+            along: round2(clamp(raw.along, 0, lim.maxAlong)),
+        })
     }
 
     const onPointerDown = (e: React.PointerEvent) => {
@@ -140,12 +152,21 @@ export function TerrainMap({
         drag.current = null
     }
 
-    const selectBed = (code: string | null) => { if (!moved.current) setSelected(code) }
-    const selectedBed = layout.beds.find((b) => b.code === selected)
+    const selectedBed = selectedBedCode ? bedByCode.get(selectedBedCode) : undefined
     const { fence, door } = layout
-
     const draftBed = draft ? bedByCode.get(draft.bedCode) : undefined
-    const draftPt = draft && draftBed ? bedPointToTerrain(draftBed, draft.lateral, draft.along) : null
+    const anchor = draft && draftBed ? bedPointToTerrain(draftBed, draft.lateral, draft.along) : null
+
+    // Radio mínimo en pantalla (2 px) para que los puntos no desaparezcan al alejar el zoom
+    const rr = (r: number) => Math.max(r, view ? 2 / view.k : 0.05)
+
+    // Clic sobre un elemento del mapa: ubica el marcador (si hay formulario) o ejecuta la acción
+    const handle = (e: React.MouseEvent, action: () => void) => {
+        e.stopPropagation()
+        if (moved.current) return
+        if (placing) placeAt(e.clientX, e.clientY)
+        else action()
+    }
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -160,8 +181,8 @@ export function TerrainMap({
                 onPointerUp={onPointerUp}
                 onClick={() => {
                     if (moved.current) return
-                    setSelected(null)
-                    onSelectPlant(null)
+                    setSelectedBedCode(null)
+                    onSelect(null)
                 }}
                 className="relative min-h-[320px] flex-1 cursor-grab touch-none select-none overflow-hidden rounded-xl border bg-[#dbe8cf] text-stone-900 active:cursor-grabbing"
             >
@@ -190,12 +211,7 @@ export function TerrainMap({
                             {layout.beds.map((b) => (
                                 <rect key={`f-${b.code}`} x={b.x} y={b.y} width={b.w} height={b.h}
                                     fill={config.bed_color} className={placing ? 'cursor-crosshair' : 'cursor-pointer'}
-                                    onClick={(e) => {
-                                        e.stopPropagation()
-                                        if (moved.current) return
-                                        if (placing) placeAt(e.clientX, e.clientY)
-                                        else selectBed(b.code)
-                                    }} />
+                                    onClick={(e) => handle(e, () => setSelectedBedCode(b.code))} />
                             ))}
 
                             {/* Números de cantero (cerca de la puerta, donde along = 0) */}
@@ -215,32 +231,88 @@ export function TerrainMap({
                                     pointerEvents="none" />
                             )}
 
+                            {/* Lotes en línea */}
+                            {batches.filter((b) => b.id !== hiddenId).map((b) => {
+                                const bed = bedByCode.get(b.bed_code)
+                                if (!bed) return null
+                                const r = rr(plantRadius(b.spacing_m))
+                                const removed = removedSets.get(b.id) ?? new Set<number>()
+                                const color = (b.category_id && catColor.get(b.category_id)) || '#6b7280'
+                                const isSel = selected?.kind === 'batch' && selected.id === b.id
+                                const editing = removeMode && isSel
+
+                                const bb = batchBounds(b)
+                                const p1 = bedPointToTerrain(bed, bb.latMin, bb.alongMin)
+                                const p2 = bedPointToTerrain(bed, bb.latMax, bb.alongMax)
+                                const pad = 0.2
+                                const rx = Math.min(p1.x, p2.x) - pad
+                                const ry = Math.min(p1.y, p2.y) - pad
+                                const rw = Math.abs(p1.x - p2.x) + pad * 2
+                                const rh = Math.abs(p1.y - p2.y) + pad * 2
+
+                                return (
+                                    <g key={b.id} opacity={dimmed.has(b.id) ? 0.15 : 1}>
+                                        {/* Zona clicable del lote entero */}
+                                        {!editing && (
+                                            <rect x={rx} y={ry} width={rw} height={rh} fill="transparent" className="cursor-pointer"
+                                                onClick={(e) => handle(e, () => onSelect({ kind: 'batch', id: b.id }))} />
+                                        )}
+                                        {isSel && (
+                                            <rect x={rx} y={ry} width={rw} height={rh} fill="none" stroke="#2563eb" strokeWidth={2}
+                                                strokeDasharray="5 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                                        )}
+                                        {batchSlots(b).map((s) => {
+                                            const pt = bedPointToTerrain(bed, s.lateral, s.along)
+                                            const gone = removed.has(s.slot)
+                                            if (gone && !editing) return null
+                                            const hitR = Math.min(Math.max(r, view.k > 0 ? 6 / view.k : r), b.spacing_m / 2)
+                                            return (
+                                                <g key={s.slot}>
+                                                    {gone ? (
+                                                        <circle cx={pt.x} cy={pt.y} r={r} fill="none" stroke="#6b7280" strokeWidth={1}
+                                                            strokeDasharray="2 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                                                    ) : (
+                                                        <circle cx={pt.x} cy={pt.y} r={r} fill={color} stroke="#ffffff" strokeWidth={1}
+                                                            vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                                                    )}
+                                                    {editing && (
+                                                        <circle cx={pt.x} cy={pt.y} r={hitR} fill="transparent" className="cursor-pointer"
+                                                            onClick={(e) => handle(e, () => onToggleSlot(b.id, s.slot))} />
+                                                    )}
+                                                </g>
+                                            )
+                                        })}
+                                    </g>
+                                )
+                            })}
+
                             {/* Plantas individuales fijas */}
-                            {plants.filter((p) => p.id !== hiddenPlantId).map((p) => {
+                            {plants.filter((p) => p.id !== hiddenId).map((p) => {
                                 const bed = bedByCode.get(p.bed_code)
                                 if (!bed) return null
                                 const pt = bedPointToTerrain(bed, p.lateral_m, p.along_m)
-                                const isSel = p.id === selectedPlantId
+                                const r = rr(plantRadius())
+                                const isSel = selected?.kind === 'plant' && selected.id === p.id
                                 return (
-                                    <g key={p.id} className="cursor-pointer"
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            if (moved.current) return
-                                            if (placing) placeAt(e.clientX, e.clientY)
-                                            else onSelectPlant(p.id)
-                                        }}>
-                                        <circle cx={pt.x} cy={pt.y} r={0.3} fill={(p.category_id && catColor.get(p.category_id)) || '#6b7280'}
-                                            stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                                    <g key={p.id} className="cursor-pointer" opacity={dimmed.has(p.id) ? 0.15 : 1}
+                                        onClick={(e) => handle(e, () => onSelect({ kind: 'plant', id: p.id }))}>
+                                        <circle cx={pt.x} cy={pt.y} r={Math.max(r * 1.6, 5 / view.k)} fill="transparent" />
+                                        <circle cx={pt.x} cy={pt.y} r={r} fill={(p.category_id && catColor.get(p.category_id)) || '#6b7280'}
+                                            stroke="#ffffff" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                                         {isSel && (
-                                            <circle cx={pt.x} cy={pt.y} r={0.55} fill="none" stroke="#2563eb" strokeWidth={3}
+                                            <circle cx={pt.x} cy={pt.y} r={r * 2.2} fill="none" stroke="#2563eb" strokeWidth={2.5}
                                                 vectorEffect="non-scaling-stroke" pointerEvents="none" />
                                         )}
                                     </g>
                                 )
                             })}
 
-                            {/* Marcador provisional (arrastrable) */}
-                            {draftPt && (
+                            {/* Vista previa provisional (planta o lote) + marcador arrastrable */}
+                            {draftPoints.map((p, i) => (
+                                <circle key={i} cx={p.x} cy={p.y} r={rr(draftR)} fill={draftColor} fillOpacity={0.85}
+                                    stroke="#111827" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                            ))}
+                            {anchor && (
                                 <g className="cursor-move"
                                     onPointerDown={(e) => {
                                         e.stopPropagation()
@@ -248,9 +320,9 @@ export function TerrainMap({
                                         moved.current = false
                                         wrapRef.current?.setPointerCapture(e.pointerId)
                                     }}>
-                                    <circle cx={draftPt.x} cy={draftPt.y} r={0.9} fill="transparent" />
-                                    <circle cx={draftPt.x} cy={draftPt.y} r={0.3} fill={draftColor} fillOpacity={0.85}
-                                        stroke="#111827" strokeWidth={2} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                                    <circle cx={anchor.x} cy={anchor.y} r={Math.max(0.5, 10 / view.k)} fill="transparent" />
+                                    <circle cx={anchor.x} cy={anchor.y} r={rr(draftR) * 2} fill="none" stroke="#111827"
+                                        strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
                                 </g>
                             )}
                         </g>
@@ -258,7 +330,7 @@ export function TerrainMap({
                 )}
 
                 <p className="pointer-events-none absolute left-3 top-2 text-xs text-stone-600">
-                    Cerco {fmt(fence.w)} × {fmt(fence.h)} m · {layout.beds.length} canteros · {plants.length} plantas
+                    Cerco {fmt(fence.w)} × {fmt(fence.h)} m · {layout.beds.length} canteros · {plants.length} plantas · {batches.length} lotes
                 </p>
 
                 {children}

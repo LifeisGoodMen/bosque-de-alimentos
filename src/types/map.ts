@@ -67,3 +67,57 @@ export interface PlantFormValues {
     tags: string
     notes: string
 }
+
+export interface Batch {
+    id: string
+    bed_code: string
+    category_id: string | null
+    name: string
+    scientific_name: string | null
+    planted_at: string | null
+    tags: string[]
+    notes: string | null
+    lines: number            // 1 o 2
+    quantity: number         // plantas por línea
+    spacing_m: number
+    line_gap_m: number
+    lateral_m: number        // centro de las líneas
+    along_start_m: number    // posición de la primera planta
+    removed_slots: number[]  // línea*1000 + posición
+}
+
+export interface BatchInput {
+    id?: string
+    bed_code: string
+    name: string
+    scientific_name: string
+    category_id: string | null
+    planted_at: string | null
+    tags: string[]
+    notes: string
+    lines: number
+    quantity: number
+    spacing_m: number
+    line_gap_m: number
+    lateral_m: number
+    along_start_m: number
+}
+
+export interface BatchFormValues {
+    id?: string
+    bed_code: string
+    lines: string
+    quantity: string
+    spacing: string
+    line_gap: string
+    lateral: string
+    along: string
+    name: string
+    scientific_name: string
+    category_id: string
+    planted_at: string
+    tags: string
+    notes: string
+}
+
+export type Sel = { kind: 'plant' | 'batch'; id: string }

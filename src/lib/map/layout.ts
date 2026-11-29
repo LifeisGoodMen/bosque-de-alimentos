@@ -82,11 +82,17 @@ export function bedLabel(code: string) {
     return code === 'TOP' ? 'Cantero del fondo' : `Cantero ${Number(code.slice(1))}`
 }
 
+
+/** Radio visual de una planta (m). Los límites dejan este margen para que el punto no se salga del cantero. */
+export const PLANT_R = 0.12
+
 /** Límites de una planta dentro del cantero (en metros). */
 export function bedLimits(bed: BedRect) {
-    return bed.role === 'top'
-        ? { maxLateral: bed.h / 2, maxAlong: bed.w }
-        : { maxLateral: bed.w / 2, maxAlong: bed.h }
+    const half = (bed.role === 'top' ? bed.h : bed.w) / 2
+    return {
+        maxLateral: Math.max(0, half - PLANT_R),
+        maxAlong: bed.role === 'top' ? bed.w : bed.h,
+    }
 }
 
 export function bedContains(b: BedRect, x: number, y: number) {
@@ -102,4 +108,59 @@ export function findBedAt(beds: BedRect[], x: number, y: number) {
 export function terrainPointToBed(bed: BedRect, x: number, y: number) {
     if (bed.role === 'top') return { lateral: y - (bed.y + bed.h / 2), along: x - bed.x }
     return { lateral: x - (bed.x + bed.w / 2), along: bed.y + bed.h - y }
+}
+
+/** Radio del punto: máx. PLANT_R, y nunca más del 40 % de la separación (para que no se pisen). */
+export function plantRadius(spacing?: number) {
+    return spacing ? Math.max(0.04, Math.min(PLANT_R, spacing * 0.4)) : PLANT_R
+}
+
+export interface BatchGeom {
+    lines: number
+    quantity: number
+    spacing_m: number
+    line_gap_m: number
+    lateral_m: number
+    along_start_m: number
+}
+
+/** Hueco de una planta de lote: estable aunque cambie la cantidad. */
+export const slotId = (line: number, pos: number) => line * 1000 + pos
+
+/** Todas las posiciones del lote (incluye las quitadas; se filtran con removed_slots). */
+export function batchSlots(g: BatchGeom) {
+    const out: { slot: number; lateral: number; along: number }[] = []
+    for (let l = 0; l < g.lines; l++) {
+        const lateral = g.lateral_m + (l - (g.lines - 1) / 2) * g.line_gap_m
+        for (let p = 0; p < g.quantity; p++) {
+            out.push({ slot: slotId(l, p), lateral, along: g.along_start_m + p * g.spacing_m })
+        }
+    }
+    return out
+}
+
+export function batchBounds(g: BatchGeom) {
+    const half = ((g.lines - 1) * g.line_gap_m) / 2
+    return {
+        latMin: g.lateral_m - half,
+        latMax: g.lateral_m + half,
+        alongMin: g.along_start_m,
+        alongMax: g.along_start_m + (g.quantity - 1) * g.spacing_m,
+    }
+}
+
+const f2 = (n: number) => (Math.round(n * 100) / 100).toString().replace('.', ',')
+
+/** null si el lote entra en el cantero; si no, el motivo. */
+export function batchFitError(bed: BedRect, g: BatchGeom): string | null {
+    const lim = bedLimits(bed)
+    const b = batchBounds(g)
+    if (Math.max(Math.abs(b.latMin), Math.abs(b.latMax)) > lim.maxLateral + 1e-6) {
+        return `Las líneas se salen del cantero (lateral máximo ±${f2(lim.maxLateral)} m)`
+    }
+    if (b.alongMin < -1e-6) return 'El inicio no puede ser negativo'
+    if (b.alongMax > lim.maxAlong + 1e-6) {
+        return `El tramo termina a ${f2(b.alongMax)} m y el cantero mide ${f2(lim.maxAlong)} m`
+    }
+    return null
 }

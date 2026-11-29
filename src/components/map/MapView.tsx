@@ -1,12 +1,17 @@
 'use client'
-import { useMemo, useState } from 'react'
-import type { Plant, PlantCategory, PlantFormValues, TerrainConfig } from '@/types/map'
-import { computeLayout } from '@/lib/map/layout'
+import { useMemo, useOptimistic, useState, useTransition } from 'react'
+import type {
+    Batch, BatchFormValues, Plant, PlantCategory, PlantFormValues, Sel, TerrainConfig,
+} from '@/types/map'
+import { batchSlots, bedPointToTerrain, computeLayout, plantRadius } from '@/lib/map/layout'
 import { fmtNum, toNum } from '@/lib/map/format'
+import { setRemovedSlots } from '@/lib/map/batch-actions'
 import { TerrainMap, type Draft } from './TerrainMap'
 import { TerrainEditor } from './TerrainEditor'
 import { PlantForm } from './PlantForm'
 import { PlantDetail } from './PlantDetail'
+import { BatchForm } from './BatchForm'
+import { BatchDetail } from './BatchDetail'
 import { CategoriesPanel } from './CategoriesPanel'
 
 interface Props {
@@ -14,15 +19,27 @@ interface Props {
     canEdit: boolean
     canManageMap: boolean
     plants: Plant[]
+    batches: Batch[]
     categories: PlantCategory[]
 }
 
-const EMPTY_FORM: PlantFormValues = {
+const EMPTY_PLANT: PlantFormValues = {
     bed_code: 'C02', lateral: '0', along: '1',
     common_name: '', scientific_name: '', category_id: '', planted_at: '', tags: '', notes: '',
 }
+const EMPTY_BATCH: BatchFormValues = {
+    bed_code: 'C02', lines: '1', quantity: '10', spacing: '0,33', line_gap: '0,4',
+    lateral: '0', along: '0,5',
+    name: '', scientific_name: '', category_id: '', planted_at: '', tags: '', notes: '',
+}
 
-export function MapView({ config, canEdit, canManageMap, plants, categories }: Props) {
+const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
+const stop = {
+    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+    onClick: (e: React.MouseEvent) => e.stopPropagation(),
+}
+
+export function MapView({ config, canEdit, canManageMap, plants, batches, categories }: Props) {
     // Borrador del terreno: se reinicia solo cuando cambia la config guardada
     const [draftCfg, setDraftCfg] = useState(config)
     const cfgKey = JSON.stringify(config)
@@ -32,24 +49,35 @@ export function MapView({ config, canEdit, canManageMap, plants, categories }: P
         setDraftCfg(config)
     }
 
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [selected, setSelected] = useState<Sel | null>(null)
     const [form, setForm] = useState<PlantFormValues | null>(null)
+    const [bform, setBform] = useState<BatchFormValues | null>(null)
     const [catsOpen, setCatsOpen] = useState(false)
+    const [removeMode, setRemoveMode] = useState(false)
+    const [filterCats, setFilterCats] = useState<string[]>([])
+    const [filterTags, setFilterTags] = useState<string[]>([])
+    const [err, setErr] = useState<string | null>(null)
+
+    // Quitar/restaurar plantas sueltas: se ve al instante y se guarda en segundo plano
+    const [optBatches, setOptSlots] = useOptimistic(
+        batches,
+        (cur, u: { id: string; slots: number[] }) =>
+            cur.map((b) => (b.id === u.id ? { ...b, removed_slots: u.slots } : b))
+    )
+    const [, startTransition] = useTransition()
 
     const layout = useMemo(() => computeLayout(draftCfg), [draftCfg])
-    const selected = plants.find((p) => p.id === selectedId) ?? null
+    const bedMap = useMemo(() => new Map(layout.beds.map((b) => [b.code, b])), [layout])
+    const selPlant = selected?.kind === 'plant' ? plants.find((p) => p.id === selected.id) ?? null : null
+    const selBatch = selected?.kind === 'batch' ? optBatches.find((b) => b.id === selected.id) ?? null : null
 
-    const lateral = form ? toNum(form.lateral) : NaN
-    const along = form ? toNum(form.along) : NaN
-    const draft: Draft | null =
-        form && Number.isFinite(lateral) && Number.isFinite(along)
-            ? { bedCode: form.bed_code, lateral, along }
-            : null
-    const draftColor = categories.find((c) => c.id === form?.category_id)?.color ?? '#6b7280'
+    const closePanels = () => { setForm(null); setBform(null); setCatsOpen(false); setRemoveMode(false) }
+    const select = (s: Sel | null) => { setSelected(s); setRemoveMode(false); if (s) setCatsOpen(false) }
 
-    const startNew = () => { setCatsOpen(false); setSelectedId(null); setForm(EMPTY_FORM) }
-    const startEdit = (p: Plant) => {
-        setCatsOpen(false)
+    const startNewPlant = () => { closePanels(); setSelected(null); setForm(EMPTY_PLANT) }
+    const startNewBatch = () => { closePanels(); setSelected(null); setBform(EMPTY_BATCH) }
+    const startEditPlant = (p: Plant) => {
+        closePanels()
         setForm({
             id: p.id, bed_code: p.bed_code,
             lateral: fmtNum(p.lateral_m), along: fmtNum(p.along_m),
@@ -58,64 +86,168 @@ export function MapView({ config, canEdit, canManageMap, plants, categories }: P
             tags: p.tags.join(', '), notes: p.notes ?? '',
         })
     }
+    const startEditBatch = (b: Batch) => {
+        closePanels()
+        setBform({
+            id: b.id, bed_code: b.bed_code, lines: String(b.lines),
+            quantity: String(b.quantity), spacing: fmtNum(b.spacing_m), line_gap: fmtNum(b.line_gap_m),
+            lateral: fmtNum(b.lateral_m), along: fmtNum(b.along_start_m),
+            name: b.name, scientific_name: b.scientific_name ?? '',
+            category_id: b.category_id ?? '', planted_at: b.planted_at ?? '',
+            tags: b.tags.join(', '), notes: b.notes ?? '',
+        })
+    }
 
-    const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onClick: (e: React.MouseEvent) => e.stopPropagation() }
+    const toggleSlot = (batchId: string, slot: number) => {
+        const b = optBatches.find((x) => x.id === batchId)
+        if (!b) return
+        const set = new Set(b.removed_slots)
+        if (set.has(slot)) set.delete(slot)
+        else set.add(slot)
+        const slots = [...set]
+        startTransition(async () => {
+            setOptSlots({ id: batchId, slots })
+            const res = await setRemovedSlots(batchId, slots)
+            if (res.error) setErr(res.error)
+        })
+    }
+
+    // Vista previa provisional (planta suelta o lote completo) a partir del formulario abierto
+    const preview = useMemo(() => {
+        const colorOf = (id: string) => categories.find((c) => c.id === id)?.color ?? '#6b7280'
+        if (form) {
+            const bed = bedMap.get(form.bed_code)
+            const lat = toNum(form.lateral)
+            const al = toNum(form.along)
+            if (!bed || !Number.isFinite(lat) || !Number.isFinite(al)) return null
+            return {
+                draft: { bedCode: form.bed_code, lateral: lat, along: al } as Draft,
+                points: [bedPointToTerrain(bed, lat, al)],
+                r: plantRadius(), color: colorOf(form.category_id),
+            }
+        }
+        if (bform) {
+            const bed = bedMap.get(bform.bed_code)
+            const lines = bform.lines === '2' ? 2 : 1
+            const q = Math.floor(toNum(bform.quantity))
+            const s = toNum(bform.spacing)
+            const gapRaw = toNum(bform.line_gap)
+            const lat = toNum(bform.lateral)
+            const al = toNum(bform.along)
+            if (!bed || !(q >= 1 && q <= 999) || !(s > 0) || !Number.isFinite(lat) || !Number.isFinite(al)) return null
+            const gap = lines === 2 && Number.isFinite(gapRaw) ? gapRaw : 0
+            const pts = batchSlots({ lines, quantity: q, spacing_m: s, line_gap_m: gap, lateral_m: lat, along_start_m: al })
+                .map((sl) => bedPointToTerrain(bed, sl.lateral, sl.along))
+            return {
+                draft: { bedCode: bform.bed_code, lateral: lat, along: al } as Draft,
+                points: pts, r: plantRadius(s), color: colorOf(bform.category_id),
+            }
+        }
+        return null
+    }, [form, bform, bedMap, categories])
+
+    // Filtros por categoría y etiqueta: lo que no coincide se atenúa
+    const allTags = useMemo(
+        () => [...new Set([...plants.flatMap((p) => p.tags), ...batches.flatMap((b) => b.tags)])].sort(),
+        [plants, batches]
+    )
+    const filtering = filterCats.length > 0 || filterTags.length > 0
+    const dimmed = useMemo(() => {
+        const s = new Set<string>()
+        if (!filtering) return s
+        const matches = (cat: string | null, tags: string[]) =>
+            (filterCats.length === 0 || filterCats.includes(cat ?? '')) &&
+            (filterTags.length === 0 || tags.some((t) => filterTags.includes(t)))
+        plants.forEach((p) => { if (!matches(p.category_id, p.tags)) s.add(p.id) })
+        batches.forEach((b) => { if (!matches(b.category_id, b.tags)) s.add(b.id) })
+        return s
+    }, [filtering, filterCats, filterTags, plants, batches])
+
+    const panelOpen = !!form || !!bform || catsOpen
 
     return (
         <TerrainMap
             config={draftCfg}
             plants={plants}
+            batches={optBatches}
             categories={categories}
-            selectedPlantId={form ? null : selectedId}
-            onSelectPlant={(id) => { setSelectedId(id); if (id) setCatsOpen(false) }}
-            placing={!!form}
-            draft={draft}
-            draftColor={draftColor}
-            hiddenPlantId={form?.id ?? null}
-            onDraftMove={(d) =>
-                setForm((f) => (f ? { ...f, bed_code: d.bedCode, lateral: fmtNum(d.lateral), along: fmtNum(d.along) } : f))
-            }
+            selected={panelOpen ? null : selected}
+            onSelect={select}
+            dimmed={dimmed}
+            placing={!!form || !!bform}
+            draft={preview?.draft ?? null}
+            draftPoints={preview?.points ?? []}
+            draftR={preview?.r ?? plantRadius()}
+            draftColor={preview?.color ?? '#6b7280'}
+            hiddenId={form?.id ?? bform?.id ?? null}
+            removeMode={removeMode}
+            onToggleSlot={toggleSlot}
+            onDraftMove={(d) => {
+                const patch = { bed_code: d.bedCode, lateral: fmtNum(d.lateral), along: fmtNum(d.along) }
+                if (form) setForm({ ...form, ...patch })
+                else if (bform) setBform({ ...bform, ...patch })
+            }}
         >
             {canEdit && <TerrainEditor saved={config} draft={draftCfg} onChange={setDraftCfg} />}
 
-            {/* Barra superior: acciones + leyenda de categorías */}
+            {/* Barra superior: acciones + filtros (categorías y etiquetas) */}
             <div className="absolute left-1/2 top-2 z-10 flex max-w-[55%] -translate-x-1/2 flex-wrap items-center justify-center gap-2" {...stop}>
                 {canManageMap && (
                     <>
-                        <button onClick={startNew} className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">＋ Planta</button>
-                        <button onClick={() => { setForm(null); setSelectedId(null); setCatsOpen((o) => !o) }}
+                        <button onClick={startNewPlant} className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">＋ Planta</button>
+                        <button onClick={startNewBatch} className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">＋ Lote</button>
+                        <button onClick={() => { closePanels(); setSelected(null); setCatsOpen(true) }}
                             className="rounded-lg border bg-white px-3 py-1.5 text-sm shadow">🎨 Categorías</button>
                     </>
                 )}
                 {categories.map((c) => (
-                    <span key={c.id} className="flex items-center gap-1 rounded-full border bg-white/90 px-2 py-0.5 text-xs text-stone-800">
+                    <button key={c.id} onClick={() => setFilterCats(toggle(filterCats, c.id))}
+                        title="Filtrar por categoría"
+                        className={`flex items-center gap-1 rounded-full border bg-white px-2 py-0.5 text-xs text-stone-800 ${filterCats.includes(c.id) ? 'ring-2 ring-blue-500' : 'opacity-90'}`}>
                         <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
                         {c.name}
-                    </span>
+                    </button>
                 ))}
+                {allTags.map((t) => (
+                    <button key={t} onClick={() => setFilterTags(toggle(filterTags, t))}
+                        title="Filtrar por etiqueta"
+                        className={`rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700 ${filterTags.includes(t) ? 'ring-2 ring-blue-500' : ''}`}>
+                        #{t}
+                    </button>
+                ))}
+                {filtering && (
+                    <button onClick={() => { setFilterCats([]); setFilterTags([]) }}
+                        className="rounded border bg-white px-2 py-0.5 text-xs text-stone-700">Limpiar filtros</button>
+                )}
             </div>
 
             {/* Panel derecho (uno a la vez) */}
             {form ? (
-                <PlantForm
-                    values={form}
-                    onChange={setForm}
-                    onClose={() => setForm(null)}
-                    onSaved={(id) => { setForm(null); setSelectedId(id) }}
-                    beds={layout.beds}
-                    categories={categories}
-                />
+                <PlantForm values={form} onChange={setForm} onClose={() => setForm(null)}
+                    onSaved={(id) => { setForm(null); setSelected({ kind: 'plant', id }) }}
+                    beds={layout.beds} categories={categories} />
+            ) : bform ? (
+                <BatchForm values={bform} onChange={setBform} onClose={() => setBform(null)}
+                    onSaved={(id) => { setBform(null); setSelected({ kind: 'batch', id }) }}
+                    beds={layout.beds} categories={categories} />
             ) : catsOpen ? (
                 <CategoriesPanel categories={categories} onClose={() => setCatsOpen(false)} />
-            ) : selected ? (
-                <PlantDetail
-                    plant={selected}
-                    category={categories.find((c) => c.id === selected.category_id)}
-                    canManage={canManageMap}
-                    onEdit={() => startEdit(selected)}
-                    onClose={() => setSelectedId(null)}
-                />
+            ) : selPlant ? (
+                <PlantDetail plant={selPlant} category={categories.find((c) => c.id === selPlant.category_id)}
+                    canManage={canManageMap} onEdit={() => startEditPlant(selPlant)} onClose={() => select(null)} />
+            ) : selBatch ? (
+                <BatchDetail batch={selBatch} category={categories.find((c) => c.id === selBatch.category_id)}
+                    canManage={canManageMap} removeMode={removeMode}
+                    onToggleRemove={() => setRemoveMode((m) => !m)}
+                    onEdit={() => startEditBatch(selBatch)} onClose={() => select(null)} />
             ) : null}
+
+            {err && (
+                <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded bg-red-600 px-3 py-1.5 text-sm text-white" {...stop}>
+                    {err}
+                    <button onClick={() => setErr(null)}>✕</button>
+                </div>
+            )}
         </TerrainMap>
     )
 }
