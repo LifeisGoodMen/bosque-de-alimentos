@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import type { Profile } from '@/types'
+import type { TaskAccess } from '@/types/tasks'
 
 export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
     const supabase = await createClient()
@@ -26,4 +27,14 @@ export async function canEditTerrain(): Promise<boolean> {
 export async function canManageMap(): Promise<boolean> {
     const p = await getCurrentProfile()
     return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_manage_map))
+}
+
+export async function taskAccess(): Promise<TaskAccess> {
+    const p = await getCurrentProfile()
+    const none = { view: false, execute: false, manage: false }
+    if (!p || p.role === 'visitor') return none
+    const isAdmin = p.role === 'admin'
+    const manage = isAdmin || p.can_manage_tasks
+    const execute = manage || p.can_execute_tasks
+    return { view: execute, execute, manage }
 }
