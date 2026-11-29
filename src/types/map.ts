@@ -120,4 +120,4 @@ export interface BatchFormValues {
     notes: string
 }
 
-export type Sel = { kind: 'plant' | 'batch'; id: string }
+export type Sel = { kind: 'plant' | 'batch' | 'pin'; id: string }

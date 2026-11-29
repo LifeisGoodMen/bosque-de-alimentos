@@ -3,6 +3,8 @@ import { revalidatePath } from 'next/cache'
 import { getCurrentProfile, taskAccess } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import type { TaskStatus } from '@/types/tasks'
+import { bedLimits, computeLayout } from '@/lib/map/layout'
+import { getTerrainConfig } from '@/lib/map/queries'
 
 
 export type TaskResult = { ok?: boolean; error?: string }
@@ -96,6 +98,66 @@ export async function changeStatus(id: string, status: TaskStatus): Promise<Task
     const { data, error } = await supabase.from('tasks').update({ status }).eq('id', id).select('id')
     if (error) return { error: error.message }
     if (!data?.length) return { error: 'La base rechazó el cambio (permisos)' }
+    refresh()
+    return { ok: true }
+}
+
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000
+
+/** Crea el pin de la tarea, o lo mueve si ya tiene uno. */
+export async function saveTaskPin(
+    taskId: string, bedCode: string, lateral: number, along: number
+): Promise<TaskResult> {
+    if (!(await taskAccess()).manage) return { error: NO_PERM }
+    if (!Number.isFinite(lateral) || !Number.isFinite(along)) return { error: 'Posición inválida' }
+
+    const layout = computeLayout(await getTerrainConfig())
+    const bed = layout.beds.find((b) => b.code === bedCode)
+    if (!bed) return { error: 'Cantero inexistente' }
+    const lim = bedLimits(bed)
+    if (Math.abs(lateral) > lim.maxLateral + 1e-6 || along < 0 || along > lim.maxAlong + 1e-6) {
+        return { error: 'La posición queda fuera del cantero' }
+    }
+
+    const supabase = await createClient()
+    const { data: task, error: e1 } = await supabase
+        .from('tasks').select('id, pin_id, status').eq('id', taskId).single()
+    if (e1 || !task) return { error: 'No se encontró la tarea' }
+    if (task.status === 'completed') return { error: 'Una tarea terminada no lleva pin' }
+
+    const { data: bedRow } = await supabase.from('beds').select('id').eq('code', bedCode).single()
+    if (!bedRow) return { error: 'No se encontró el cantero en la base' }
+
+    const pos = { bed_id: bedRow.id, lateral_m: round3(lateral), along_m: round3(along) }
+
+    if (task.pin_id) {
+        const { data, error } = await supabase.from('map_pins').update(pos).eq('id', task.pin_id).select('id')
+        if (error) return { error: error.message }
+        if (!data?.length) return { error: 'La base rechazó el cambio (permisos)' }
+    } else {
+        const me = await getCurrentProfile()
+        const { data: pin, error } = await supabase
+            .from('map_pins').insert({ ...pos, created_by: me?.id }).select('id').single()
+        if (error || !pin) return { error: error?.message ?? 'No se pudo crear el pin' }
+        const { error: e2 } = await supabase.from('tasks').update({ pin_id: pin.id }).eq('id', taskId)
+        if (e2) {
+            await supabase.from('map_pins').delete().eq('id', pin.id) // no dejar pines huérfanos
+            return { error: e2.message }
+        }
+    }
+    refresh()
+    return { ok: true }
+}
+
+export async function removeTaskPin(taskId: string): Promise<TaskResult> {
+    if (!(await taskAccess()).manage) return { error: NO_PERM }
+    const supabase = await createClient()
+    const { data: task } = await supabase.from('tasks').select('pin_id').eq('id', taskId).single()
+    if (!task?.pin_id) return { ok: true }
+    // La tarea queda sin referencia sola (on delete set null)
+    const { error } = await supabase.from('map_pins').delete().eq('id', task.pin_id)
+    if (error) return { error: error.message }
     refresh()
     return { ok: true }
 }

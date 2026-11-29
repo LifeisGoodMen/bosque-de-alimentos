@@ -66,7 +66,7 @@ export function TerrainEditor({ saved, draft, onChange }: Props) {
     }
 
     return (
-        <aside data-no-zoom className="absolute left-3 top-[4.75rem] z-10 flex max-h-[calc(100%-8rem)] w-80 flex-col rounded-xl border bg-white text-stone-900 shadow-lg"
+        <aside data-no-zoom className="absolute inset-x-0 bottom-0 z-10 flex max-h-[60%] flex-col rounded-t-2xl border bg-white text-stone-900 shadow-lg sm:inset-x-auto sm:bottom-auto sm:left-3 sm:top-[4.75rem] sm:max-h-[calc(100%-8rem)] sm:w-80 sm:rounded-xl"
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
             onWheel={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b p-3">

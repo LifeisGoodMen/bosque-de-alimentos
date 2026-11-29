@@ -12,8 +12,16 @@ type Tab = 'not_started' | 'in_progress' | 'in_review' | 'completed' | 'priority
 const byDeadline = (a: Task, b: Task) =>
     (a.end_date_max ?? '9999-99-99').localeCompare(b.end_date_max ?? '9999-99-99')
 
-export function TasksView({ tasks, access, userId }: { tasks: Task[]; access: TaskAccess; userId: string }) {
-    const [tab, setTab] = useState<Tab>('not_started')
+interface Props {
+    tasks: Task[]
+    access: TaskAccess
+    userId: string
+    focusId: string | null   // tarea a abrir (viene del mapa)
+}
+
+export function TasksView({ tasks, access, userId, focusId }: Props) {
+    // Si viene desde el mapa, se abre la pestaña de esa tarea
+    const [tab, setTab] = useState<Tab>(() => tasks.find((t) => t.id === focusId)?.status ?? 'not_started')
     const [editing, setEditing] = useState<Task | 'new' | null>(null)
     const [today, setToday] = useState('')
     const [err, setErr] = useState<string | null>(null)
@@ -70,10 +78,12 @@ export function TasksView({ tasks, access, userId }: { tasks: Task[]; access: Ta
                     <p className="rounded-xl border border-dashed p-8 text-center text-stone-500">No hay tareas en esta vista.</p>
                 ) : (
                     current.list.map((t) => (
-                        <TaskCard key={t.id} task={t} today={today} canManage={access.manage} busy={pending} canExecute={access.execute} userId={userId}
-                            onStatus={(s) => run(() => changeStatus(t.id, s))}
+                        <TaskCard key={t.id} task={t} today={today} userId={userId}
+                            canManage={access.manage} canExecute={access.execute} busy={pending}
+                            autoOpen={t.id === focusId}
                             onEdit={() => setEditing(t)}
                             onPriority={() => run(() => setPriority(t.id, !t.is_priority))}
+                            onStatus={(s) => run(() => changeStatus(t.id, s))}
                             onDelete={() => {
                                 if (confirm(`¿Eliminar "${t.title}"?${t.pin ? ' Su pin también se elimina.' : ''}`)) run(() => deleteTask(t.id))
                             }} />

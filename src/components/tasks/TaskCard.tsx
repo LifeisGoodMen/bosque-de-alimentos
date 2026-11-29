@@ -1,35 +1,44 @@
 'use client'
-import { useState } from 'react'
-import { STATUS_META, dateAlert } from '@/lib/tasks/status'
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { STATUS_META, dateAlert, daysLeft } from '@/lib/tasks/status'
 import { fmtDate } from '@/lib/map/format'
 import type { Task } from '@/types/tasks'
+import { StatusActions } from './StatusActions'
 
 interface Props {
     task: Task
     today: string               // vacío hasta que el navegador calcula la fecha
     canManage: boolean
-    busy: boolean
     canExecute: boolean
     userId: string
-    onStatus: (s: Task['status']) => void
+    busy: boolean
+    autoOpen: boolean           // viene desde el mapa (?tarea=)
     onEdit: () => void
     onDelete: () => void
     onPriority: () => void
+    onStatus: (s: Task['status']) => void
 }
 
-export function TaskCard({ task, today, canManage, canExecute, busy, userId, onEdit, onDelete, onPriority, onStatus }: Props) {
-    const [open, setOpen] = useState(false)
+export function TaskCard({
+    task, today, canManage, canExecute, userId, busy, autoOpen, onEdit, onDelete, onPriority, onStatus,
+}: Props) {
+    const [open, setOpen] = useState(autoOpen)
+    const ref = useRef<HTMLElement>(null)
+    useEffect(() => { if (autoOpen) ref.current?.scrollIntoView({ block: 'center' }) }, [autoOpen])
+
     const meta = STATUS_META[task.status]
     const alert = today ? dateAlert(task, today) : null
-    const stripe =
-        alert?.level === 'overdue' ? '#dc2626' : alert?.level === 'soon' ? '#f59e0b' : meta.dot
+    const stripe = alert?.level === 'overdue' ? '#dc2626' : alert?.level === 'soon' ? '#f59e0b' : meta.dot
     const locked = task.status === 'in_review' || task.status === 'completed'
-    const isMine = task.submitted_by === userId
+    const showMapLink = !!task.pin && task.status !== 'completed'
+
     return (
         <article
+            ref={ref}
             className={`overflow-hidden rounded-xl border shadow-sm ${alert?.level === 'overdue' ? 'border-red-300 bg-red-50'
                 : alert?.level === 'soon' ? 'border-amber-300 bg-amber-50'
-                    : 'border-stone-200 bg-white'}`}
+                    : 'border-stone-200 bg-white'} ${autoOpen ? 'ring-2 ring-blue-500' : ''}`}
             style={{ borderLeft: `8px solid ${stripe}` }}
         >
             <div className="flex items-start gap-1 p-3">
@@ -42,7 +51,12 @@ export function TaskCard({ task, today, canManage, canExecute, busy, userId, onE
                                 ⏰ {alert.text}
                             </span>
                         )}
-                        {task.end_date_max && <span className="text-stone-500">Fin: {fmtDate(task.end_date_max)}</span>}
+                        {task.end_date_max && (
+                            <span className="text-stone-500">
+                                Fin: {fmtDate(task.end_date_max)}
+                                {today && task.status !== 'completed' && ` (${daysLeft(task.end_date_max, today)} d)`}
+                            </span>
+                        )}
                         {task.pin && <span className="text-stone-500">📍 {task.pin.bed_code}</span>}
                     </div>
                 </button>
@@ -58,74 +72,29 @@ export function TaskCard({ task, today, canManage, canExecute, busy, userId, onE
                 ) : null}
             </div>
 
-            {/* Botones de flujo: visibles sin expandir la tarjeta */}
-            {canExecute && (task.status === 'not_started' || task.status === 'in_progress') && (
-                <div className="flex flex-wrap gap-2 px-3 pb-3">
-                    {task.status === 'not_started' ? (
-                        <button onClick={() => onStatus('in_progress')} disabled={busy}
-                            className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-base font-medium text-white disabled:opacity-50">
-                            ▶ Empezar
-                        </button>
-                    ) : (
-                        <button onClick={() => onStatus('not_started')} disabled={busy}
-                            className="min-h-11 rounded-lg border bg-white px-3 text-base text-stone-700 disabled:opacity-50">
-                            ↩ Sin iniciar
-                        </button>
-                    )}
-                    {canManage ? (
-                        <button onClick={() => onStatus('completed')} disabled={busy}
-                            className="min-h-11 flex-1 rounded-lg bg-emerald-700 px-3 text-base font-medium text-white disabled:opacity-50">
-                            ✔ Completar
-                        </button>
-                    ) : (
-                        <button onClick={() => onStatus('in_review')} disabled={busy}
-                            className="min-h-11 flex-1 rounded-lg bg-violet-600 px-3 text-base font-medium text-white disabled:opacity-50">
-                            ✔ Marcar completada
-                        </button>
-                    )}
-                </div>
-            )}
+            <StatusActions task={task} canManage={canManage} canExecute={canExecute} userId={userId}
+                busy={busy} onStatus={onStatus} />
 
-            {task.status === 'in_review' && canManage && (
-                <div className="flex gap-2 px-3 pb-3">
-                    <button onClick={() => onStatus('completed')} disabled={busy}
-                        className="min-h-11 flex-1 rounded-lg bg-emerald-700 px-3 text-base font-medium text-white disabled:opacity-50">
-                        ✔ Aprobar
-                    </button>
-                    <button onClick={() => onStatus('in_progress')} disabled={busy}
-                        className="min-h-11 flex-1 rounded-lg border bg-white px-3 text-base text-stone-700 disabled:opacity-50">
-                        ↩ Devolver
-                    </button>
-                </div>
-            )}
-
-            {task.status === 'in_review' && !canManage && (
-                <div className="space-y-2 px-3 pb-3">
-                    <p className="text-sm text-violet-700">Esperando aprobación de un gestor.</p>
-                    {canExecute && isMine && (
-                        <button onClick={() => onStatus('in_progress')} disabled={busy}
-                            className="min-h-11 w-full rounded-lg border bg-white text-base text-stone-700 disabled:opacity-50">
-                            ↩ Deshacer (volver a En proceso)
-                        </button>
-                    )}
-                </div>
-            )}
-
-            {canManage && task.status === 'completed' && (
+            {showMapLink && (
                 <div className="px-3 pb-3">
-                    <button onClick={() => onStatus('in_progress')} disabled={busy}
-                        className="min-h-11 w-full rounded-lg border bg-white text-base text-stone-700 disabled:opacity-50">
-                        ↺ Reabrir
-                    </button>
+                    <Link href={`/mapa?tarea=${task.id}`}
+                        className="flex min-h-11 items-center justify-center rounded-lg border bg-white text-base text-emerald-800">
+                        📍 Ver en el mapa
+                    </Link>
                 </div>
             )}
-
 
             {open && (
                 <div className="space-y-2 border-t px-3 py-3 text-sm">
                     <p className="whitespace-pre-wrap text-stone-800">{task.description}</p>
                     {task.tools && <p><span className="text-stone-500">Herramientas:</span> {task.tools}</p>}
                     {task.start_date_min && <p><span className="text-stone-500">No empezar antes del</span> {fmtDate(task.start_date_min)}</p>}
+                    {canManage && task.status !== 'completed' && (
+                        <Link href={`/mapa?ubicar=${task.id}`}
+                            className="flex min-h-11 items-center justify-center rounded-lg border bg-white text-base">
+                            📍 {task.pin ? 'Mover pin en el mapa' : 'Ubicar en el mapa'}
+                        </Link>
+                    )}
                     {canManage && (
                         <div className="flex gap-2 pt-1">
                             <button onClick={onEdit} disabled={busy} className="min-h-11 flex-1 rounded-lg border text-base">Editar</button>

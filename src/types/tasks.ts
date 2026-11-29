@@ -29,3 +29,10 @@ export interface TaskAccess {
     execute: boolean  // pasar a En proceso / enviar a revisión
     manage: boolean   // crear, editar, eliminar, aprobar, mover pines
 }
+
+export interface PinFormValues {
+    taskId: string
+    bed_code: string   // vacío hasta que se toca el mapa
+    lateral: string
+    along: string
+}

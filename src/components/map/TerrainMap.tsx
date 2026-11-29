@@ -8,11 +8,16 @@ import {
 
 type View = { k: number; tx: number; ty: number } // k = píxeles por metro
 export interface Draft { bedCode: string; lateral: number; along: number }
+export interface PinMark {
+    taskId: string; bed_code: string; lateral_m: number; along_m: number
+    color: string; star: boolean
+}
 
 interface Props {
     config: TerrainConfig
     plants: Plant[]
     batches: Batch[]
+    pins: PinMark[]
     categories: PlantCategory[]
     selected: Sel | null
     onSelect: (s: Sel | null) => void
@@ -22,7 +27,10 @@ interface Props {
     draftPoints: { x: number; y: number }[]
     draftR: number
     draftColor: string
+    draftIsPin: boolean                 // el marcador provisional es un pin de tarea
     hiddenId: string | null             // planta o lote en edición
+    hiddenPinId: string | null          // pin que se está moviendo
+    focusTaskId: string | null          // pin sobre el que se centra al abrir
     removeMode: boolean                 // quitar plantas sueltas del lote seleccionado
     onToggleSlot: (batchId: string, slot: number) => void
     onDraftMove: (d: Draft) => void
@@ -41,15 +49,45 @@ function bedTitle(b: BedRect) {
         : `Cantero ${n}`
 }
 
+/** Pin dibujado en píxeles con la punta en (0,0). El padre lo escala con 1/zoom. */
+function PinShape({ color, star, selected, dashed }: {
+    color: string; star?: boolean; selected?: boolean; dashed?: boolean
+}) {
+    return (
+        <>
+            <path
+                d="M0 0 C-6 -10 -12 -14 -12 -22 A12 12 0 0 1 12 -22 C12 -14 6 -10 0 0 Z"
+                fill={color} fillOpacity={dashed ? 0.85 : 1}
+                stroke={selected ? '#2563eb' : dashed ? '#111827' : '#ffffff'}
+                strokeWidth={selected ? 3 : 2}
+                strokeDasharray={dashed ? '4 3' : undefined}
+            />
+            {star ? (
+                <text y={-17.5} textAnchor="middle" fontSize={13} fill="#ffffff" pointerEvents="none">★</text>
+            ) : (
+                <circle cy={-22} r={4.5} fill="#ffffff" pointerEvents="none" />
+            )}
+        </>
+    )
+}
+
 export function TerrainMap({
-    config, plants, batches, categories, selected, onSelect, dimmed,
-    placing, draft, draftPoints, draftR, draftColor, hiddenId, removeMode, onToggleSlot,
-    onDraftMove, children,
+    config, plants, batches, pins, categories, selected, onSelect, dimmed,
+    placing, draft, draftPoints, draftR, draftColor, draftIsPin, hiddenId, hiddenPinId,
+    focusTaskId, removeMode, onToggleSlot, onDraftMove, children,
 }: Props) {
     const layout = useMemo(() => computeLayout(config), [config])
     const bedByCode = useMemo(() => new Map(layout.beds.map((b) => [b.code, b])), [layout])
     const catColor = useMemo(() => new Map(categories.map((c) => [c.id, c.color])), [categories])
     const removedSets = useMemo(() => new Map(batches.map((b) => [b.id, new Set(b.removed_slots)])), [batches])
+
+    // Punto del pin sobre el que se centra el mapa al abrir (?tarea=)
+    const focusPt = useMemo(() => {
+        if (!focusTaskId) return null
+        const p = pins.find((x) => x.taskId === focusTaskId)
+        const bed = p ? bedByCode.get(p.bed_code) : undefined
+        return p && bed ? bedPointToTerrain(bed, p.lateral_m, p.along_m) : null
+    }, [focusTaskId, pins, bedByCode])
 
     const wrapRef = useRef<HTMLDivElement>(null)
     const [view, setView] = useState<View | null>(null)
@@ -57,26 +95,40 @@ export function TerrainMap({
     const drag = useRef<{ x: number; y: number } | null>(null)
     const moved = useRef(false)
     const markerDrag = useRef(false)
+    const focusRef = useRef<{ x: number; y: number } | null>(null)
+    const focusInit = useRef(false)
 
     const fit = useCallback(() => {
         const el = wrapRef.current
         if (!el) return
         const { width, height } = el.getBoundingClientRect()
+        const f = focusRef.current
+        if (f) {
+            // Enfocado en un pin; en el teléfono queda en la parte alta, para que el panel inferior no lo tape
+            const k = clamp(width / 10, 20, 80)
+            const cy = width < 640 ? height * 0.25 : height / 2
+            setView({ k, tx: width / 2 - f.x * k, ty: cy - f.y * k })
+            return
+        }
         const pad = 3
         const k = Math.min(width / (layout.fence.w + pad * 2), height / (layout.fence.h + pad * 2))
         setView({ k, tx: (width - layout.fence.w * k) / 2, ty: (height - layout.fence.h * k) / 2 })
     }, [layout.fence.w, layout.fence.h])
 
+    const fitAll = () => { focusRef.current = null; fit() }
+
     useEffect(() => {
+        if (!focusInit.current) { focusInit.current = true; focusRef.current = focusPt }
         fit()
         const el = wrapRef.current
         if (!el) return
         const ro = new ResizeObserver(() => fit())
         ro.observe(el)
         return () => ro.disconnect()
-    }, [fit])
+    }, [fit, focusPt])
 
     const zoomAt = useCallback((mx: number, my: number, factor: number) => {
+        focusRef.current = null
         setView((v) => {
             if (!v) return v
             const k = clamp(v.k * factor, 2, 300)
@@ -143,6 +195,7 @@ export function TerrainMap({
             moved.current = true
             e.currentTarget.setPointerCapture(e.pointerId)
         }
+        focusRef.current = null
         drag.current = { x: e.clientX, y: e.clientY }
         setView((v) => (v ? { ...v, tx: v.tx + dx, ty: v.ty + dy } : v))
     }
@@ -252,7 +305,6 @@ export function TerrainMap({
 
                                 return (
                                     <g key={b.id} opacity={dimmed.has(b.id) ? 0.15 : 1}>
-                                        {/* Zona clicable del lote entero */}
                                         {!editing && (
                                             <rect x={rx} y={ry} width={rw} height={rh} fill="transparent" className="cursor-pointer"
                                                 onClick={(e) => handle(e, () => onSelect({ kind: 'batch', id: b.id }))} />
@@ -307,11 +359,29 @@ export function TerrainMap({
                                 )
                             })}
 
-                            {/* Vista previa provisional (planta o lote) + marcador arrastrable */}
+                            {/* Pines de tareas (tamaño constante en pantalla) */}
+                            {pins.filter((p) => p.taskId !== hiddenPinId).map((p) => {
+                                const bed = bedByCode.get(p.bed_code)
+                                if (!bed) return null
+                                const pt = bedPointToTerrain(bed, p.lateral_m, p.along_m)
+                                const isSel = selected?.kind === 'pin' && selected.id === p.taskId
+                                return (
+                                    <g key={p.taskId} className="cursor-pointer"
+                                        transform={`translate(${pt.x} ${pt.y}) scale(${(isSel ? 1.25 : 1) / view.k})`}
+                                        onClick={(e) => handle(e, () => onSelect({ kind: 'pin', id: p.taskId }))}>
+                                        <circle cy={-20} r={22} fill="transparent" />
+                                        <PinShape color={p.color} star={p.star} selected={isSel} />
+                                    </g>
+                                )
+                            })}
+
+                            {/* Vista previa provisional (planta o lote) */}
                             {draftPoints.map((p, i) => (
                                 <circle key={i} cx={p.x} cy={p.y} r={rr(draftR)} fill={draftColor} fillOpacity={0.85}
                                     stroke="#111827" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                             ))}
+
+                            {/* Marcador arrastrable (anillo para plantas y lotes, pin para tareas) */}
                             {anchor && (
                                 <g className="cursor-move"
                                     onPointerDown={(e) => {
@@ -320,9 +390,18 @@ export function TerrainMap({
                                         moved.current = false
                                         wrapRef.current?.setPointerCapture(e.pointerId)
                                     }}>
-                                    <circle cx={anchor.x} cy={anchor.y} r={Math.max(0.5, 10 / view.k)} fill="transparent" />
-                                    <circle cx={anchor.x} cy={anchor.y} r={rr(draftR) * 2} fill="none" stroke="#111827"
-                                        strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                                    {draftIsPin ? (
+                                        <g transform={`translate(${anchor.x} ${anchor.y}) scale(${1 / view.k})`}>
+                                            <circle cy={-20} r={28} fill="transparent" />
+                                            <PinShape color={draftColor} dashed />
+                                        </g>
+                                    ) : (
+                                        <>
+                                            <circle cx={anchor.x} cy={anchor.y} r={Math.max(0.5, 10 / view.k)} fill="transparent" />
+                                            <circle cx={anchor.x} cy={anchor.y} r={rr(draftR) * 2} fill="none" stroke="#111827"
+                                                strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                                        </>
+                                    )}
                                 </g>
                             )}
                         </g>
@@ -331,6 +410,7 @@ export function TerrainMap({
 
                 <p className="pointer-events-none absolute left-3 top-2 text-xs text-stone-600">
                     Cerco {fmt(fence.w)} × {fmt(fence.h)} m · {layout.beds.length} canteros · {plants.length} plantas · {batches.length} lotes
+                    {pins.length > 0 && ` · ${pins.length} pines`}
                 </p>
 
                 {children}
@@ -338,9 +418,9 @@ export function TerrainMap({
                 {/* Controles */}
                 <div className="absolute right-3 top-3 flex flex-col gap-1"
                     onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => zoomCenter(1.3)} className="h-8 w-8 rounded border bg-white text-lg shadow">+</button>
-                    <button onClick={() => zoomCenter(1 / 1.3)} className="h-8 w-8 rounded border bg-white text-lg shadow">−</button>
-                    <button onClick={fit} title="Ajustar a pantalla" className="h-8 w-8 rounded border bg-white text-sm shadow">⤢</button>
+                    <button onClick={() => zoomCenter(1.3)} className="h-10 w-10 rounded border bg-white text-lg shadow">+</button>
+                    <button onClick={() => zoomCenter(1 / 1.3)} className="h-10 w-10 rounded border bg-white text-lg shadow">−</button>
+                    <button onClick={fitAll} title="Ajustar a pantalla" className="h-10 w-10 rounded border bg-white text-sm shadow">⤢</button>
                 </div>
 
                 {/* Barra de escala de 5 m */}

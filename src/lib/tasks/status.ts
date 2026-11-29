@@ -33,3 +33,9 @@ export function dateAlert(t: Pick<Task, 'status' | 'end_date_max' | 'alert_days'
     if (days <= t.alert_days) return { level: 'soon', text: `Vence en ${plural(days)}` }
     return null
 }
+
+
+/** Días restantes hasta `endDate` ('YYYY-MM-DD') desde `today` ('YYYY-MM-DD'). */
+export function daysLeft(endDate: string, today: string): number {
+    return Math.round((asUTC(endDate) - asUTC(today)) / DAY)
+}

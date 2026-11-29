@@ -4,7 +4,8 @@ import { getCurrentProfile, taskAccess } from '@/lib/auth'
 import { getTasks } from '@/lib/tasks/queries'
 import { TasksView } from '@/components/tasks/TasksView'
 
-export default async function TasksPage() {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ tarea?: string }> }) {
+    const { tarea } = await searchParams
     const profile = await getCurrentProfile()
     if (!profile) redirect('/login?next=/tareas')
 
@@ -29,7 +30,7 @@ export default async function TasksPage() {
                 <h1 className="text-xl font-semibold">Tareas</h1>
                 <Link href="/mapa" className="ml-auto flex min-h-11 items-center text-sm text-emerald-700 underline">Ver mapa</Link>
             </header>
-            <TasksView tasks={tasks} access={access} userId={profile.id} />
+            <TasksView tasks={tasks} access={access} userId={profile.id} focusId={tarea ?? null} />
         </main>
     )
 }
