@@ -12,6 +12,9 @@ export function NavLinks({ showTasks, showAdmin }: { showTasks: boolean; showAdm
             <Link href="/mapa" className={item}>
                 <span className={icon} aria-hidden>🗺️</span> Mapa del bosque <span className={arrow} aria-hidden>›</span>
             </Link>
+            <Link href="/noticias" className={item}>
+                <span className={icon} aria-hidden>📰</span> Novedades <span className={arrow} aria-hidden>›</span>
+            </Link>
             <Link href="/comentarios" className={item}>
                 <span className={icon} aria-hidden>💬</span> Nuestros visitantes dicen <span className={arrow} aria-hidden>›</span>
             </Link>

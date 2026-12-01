@@ -6,7 +6,7 @@ import { PermissionGrid } from './PermissionGrid'
 export function InviteForm({ viewerIsAdmin }: { viewerIsAdmin: boolean }) {
     const [state, action, pending] = useActionState<InviteState, FormData>(inviteEmail, {})
     return (
-        <form action={action} className="space-y-4 rounded-2xl border border-line bg-ivory p-4 shadow-sm">
+        <form action={action} className="space-y-3 rounded-2xl border border-line bg-ivory p-4 shadow-sm">
             <h2 className="font-display text-lg font-semibold text-forest">Autorizar email (Google)</h2>
             <div className="flex flex-wrap gap-2">
                 <input name="email" type="email" required placeholder="persona@gmail.com"
@@ -16,7 +16,14 @@ export function InviteForm({ viewerIsAdmin }: { viewerIsAdmin: boolean }) {
                     {viewerIsAdmin && <option value="admin">Administrador</option>}
                 </select>
             </div>
-            <PermissionGrid formMode lockedKeys={viewerIsAdmin ? [] : ['can_manage_users']} />
+            <details className="rounded-xl border border-line bg-paper">
+                <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-forest">
+                    🔑 Permisos (opcional)
+                </summary>
+                <div className="border-t border-line p-3">
+                    <PermissionGrid formMode lockedKeys={viewerIsAdmin ? [] : ['can_manage_users']} />
+                </div>
+            </details>
             <input name="note" placeholder="Nota (opcional)" className="field mt-0" />
             <div className="flex flex-wrap items-center gap-3">
                 <button disabled={pending} className="btn btn-primary">

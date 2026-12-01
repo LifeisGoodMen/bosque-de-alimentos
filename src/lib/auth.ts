@@ -35,6 +35,11 @@ export async function requireUserManager(): Promise<Profile> {
     return profile
 }
 
+export async function canManageNews(): Promise<boolean> {
+    const p = await getCurrentProfile()
+    return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_manage_news))
+}
+
 export async function canEditTerrain(): Promise<boolean> {
     const p = await getCurrentProfile()
     return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_edit_terrain))

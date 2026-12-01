@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-type Section = 'mapa' | 'tareas' | 'comentarios'
+type Section = 'mapa' | 'tareas' | 'noticias' | 'comentarios'
 
 /**
  * Barra de navegación común a Mapa, Tareas y Comentarios.
@@ -22,6 +22,7 @@ export function PageHeader({
     const items: { key: Section; href: string; label: string }[] = [
         { key: 'mapa', href: '/mapa', label: '🗺️ Mapa' },
         ...(showTasks ? [{ key: 'tareas' as const, href: '/tareas', label: '📋 Tareas' }] : []),
+        { key: 'noticias', href: '/noticias', label: '📰 Noticias' },
         { key: 'comentarios', href: '/comentarios', label: '💬 Comentarios' },
     ]
 
