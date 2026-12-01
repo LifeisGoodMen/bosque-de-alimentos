@@ -1,4 +1,4 @@
-import { requireAdmin } from '@/lib/auth'
+import { requireUserManager } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import type { AuthorizedEmail, Profile } from '@/types'
 import { InviteForm } from './InviteForm'
@@ -6,7 +6,7 @@ import { UsersTable } from './UsersTable'
 import { removeInvite } from './actions'
 
 export default async function UsersPage() {
-    const me = await requireAdmin()
+    const me = await requireUserManager()
     const supabase = await createClient()
 
     const [{ data: profiles }, { data: invites }] = await Promise.all([
@@ -19,7 +19,7 @@ export default async function UsersPage() {
 
     return (
         <div className="space-y-8">
-            <InviteForm />
+            <InviteForm viewerIsAdmin={me.role === 'admin'} />
 
             {pending.length > 0 && (
                 <section className="space-y-2">
@@ -39,7 +39,7 @@ export default async function UsersPage() {
 
             <section className="space-y-2">
                 <h2 className="font-display text-lg font-semibold text-forest">Usuarios ({profiles?.length ?? 0})</h2>
-                <UsersTable profiles={(profiles ?? []) as Profile[]} currentUserId={me.id} />
+                <UsersTable profiles={(profiles ?? []) as Profile[]} currentUserId={me.id} viewerIsAdmin={me.role === 'admin'} />
             </section>
         </div>
     )

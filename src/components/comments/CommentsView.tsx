@@ -3,14 +3,15 @@ import { useState, useTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { deleteComment, postComment } from '@/lib/comments/actions'
 import type { VisitorComment } from '@/types/comments'
+import { ProfileNotice } from './ProfileNotice'
 
 interface Props {
     comments: VisitorComment[]
     userId: string | null      // null = visitante sin sesión
-    canModerate: boolean       // admin o can_delete_comments (rol user)
+    canModerate: boolean       // admin o can_moderate_comments (rol user)
 }
 
-const MAX = 1000
+const MAX = 300
 
 function ago(iso: string) {
     const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -59,6 +60,7 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
             <section className="rounded-2xl border border-line bg-ivory p-4 shadow-sm">
                 {userId ? (
                     <div className="space-y-2">
+                        <ProfileNotice />
                         <label className="block text-sm font-semibold">Dejá tu comentario
                             <textarea rows={3} maxLength={MAX} value={text} onChange={(e) => setText(e.target.value)}
                                 placeholder="Contanos qué te pareció el bosque…"
@@ -75,6 +77,7 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
                 ) : (
                     <div className="space-y-3 text-center">
                         <p className="text-stone-700">Para comentar, ingresá con tu cuenta de Google. Leer es libre.</p>
+                        <ProfileNotice className="text-left" />
                         <button onClick={signIn} disabled={signing}
                             className="btn btn-primary px-5">
                             {signing ? 'Redirigiendo…' : 'Ingresar con Google para comentar'}

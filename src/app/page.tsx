@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getCurrentProfile, taskAccess } from '@/lib/auth'
+import { getCurrentProfile, hasUserManagement, taskAccess } from '@/lib/auth'
 import { NavLinks } from '@/components/NavLinks'
 
 export default async function Home() {
@@ -13,7 +13,7 @@ export default async function Home() {
         <h1 className="text-4xl font-semibold leading-tight">🌳 Bosque de Alimentos</h1>
       </header>
 
-      <NavLinks showTasks={access.view} showAdmin={profile?.role === 'admin'} />
+      <NavLinks showTasks={access.view} showAdmin={hasUserManagement(profile)} />
 
       {profile ? (
         <section className="space-y-3 rounded-2xl border border-line bg-ivory p-4 text-sm shadow-sm">

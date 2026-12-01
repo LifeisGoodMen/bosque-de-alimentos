@@ -1,9 +1,18 @@
 'use client'
 import { useState, useTransition } from 'react'
 import { revokeAccess, setPermission, setRole } from './actions'
-import { PERMISSION_KEYS, PERMISSION_META, type AppRole, type Profile } from '@/types'
+import { PermissionGrid } from './PermissionGrid'
+import { PERMISSION_KEYS, type AppRole, type PermissionKey, type Profile } from '@/types'
 
-export function UsersTable({ profiles, currentUserId }: { profiles: Profile[]; currentUserId: string }) {
+const ROLE_LABEL: Record<AppRole, string> = { visitor: 'Visitante', user: 'Usuario', admin: 'Administrador' }
+
+interface Props {
+    profiles: Profile[]
+    currentUserId: string
+    viewerIsAdmin: boolean   // un gerente (sin ser admin) tiene límites; la base los exige también
+}
+
+export function UsersTable({ profiles, currentUserId, viewerIsAdmin }: Props) {
     const [pending, startTransition] = useTransition()
     const [error, setError] = useState<string | null>(null)
 
@@ -13,63 +22,67 @@ export function UsersTable({ profiles, currentUserId }: { profiles: Profile[]; c
         })
 
     return (
-        <div className="space-y-2">
-            {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
-            <div className="overflow-x-auto rounded-2xl border border-line bg-ivory">
-                <table className={`w-full text-sm ${pending ? 'opacity-60' : ''}`}>
-                    <thead className="bg-straw-2/40 text-left text-ink">
-                        <tr>
-                            <th className="p-3">Usuario</th>
-                            <th className="p-3">Rol</th>
-                            {PERMISSION_KEYS.map((k) => (
-                                <th key={k} className="p-3 text-center" title={PERMISSION_META[k].description}>
-                                    {PERMISSION_META[k].label}
-                                </th>
-                            ))}
-                            <th className="p-3" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {profiles.map((p) => {
-                            const isSelf = p.id === currentUserId
-                            const isAdmin = p.role === 'admin'
-                            return (
-                                <tr key={p.id} className="border-t">
-                                    <td className="p-3">
-                                        <div className="font-medium">{p.full_name ?? '—'} {isSelf && '(vos)'}</div>
-                                        <div className="text-neutral-500">{p.email}</div>
-                                    </td>
-                                    <td className="p-3">
-                                        <select value={p.role} disabled={isSelf || pending}
-                                            onChange={(e) => run(() => setRole(p.id, e.target.value as AppRole))}
-                                            className="field mt-0 w-auto">
-                                            <option value="visitor">Visitante</option>
-                                            <option value="user">Usuario</option>
-                                            <option value="admin">Admin</option>
-                                        </select>
-                                    </td>
-                                    {PERMISSION_KEYS.map((k) => (
-                                        <td key={k} className="p-3 text-center">
-                                            <input type="checkbox" checked={isAdmin || p[k]}
-                                                disabled={isAdmin || p.role === 'visitor' || pending}
-                                                onChange={(e) => run(() => setPermission(p.id, k, e.target.checked))} />
-                                        </td>
-                                    ))}
-                                    <td className="p-3 text-right">
-                                        {!isSelf && (
-                                            <button disabled={pending} className="min-h-9 font-semibold text-red-600 hover:underline"
-                                                onClick={() => confirm(`¿Revocar acceso a ${p.email}?`) && run(() => revokeAccess(p.id))}>
-                                                Revocar
-                                            </button>
-                                        )}
-                                    </td>
-                                </tr>
-                            )
-                        })}
-                    </tbody>
-                </table>
-            </div>
-            <p className="text-xs text-neutral-500">Los admins tienen todos los permisos implícitos.</p>
+        <div className="space-y-3">
+            {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+            <ul className={`space-y-4 ${pending ? 'opacity-60' : ''}`}>
+                {profiles.map((p) => {
+                    const isSelf = p.id === currentUserId
+                    const isAdmin = p.role === 'admin'
+                    const isManager = !isAdmin && p.can_manage_users
+                    // Un gerente no puede tocarse a sí mismo, ni a un admin, ni a otro gerente
+                    const locked = isSelf || (!viewerIsAdmin && (isAdmin || isManager))
+                    const note = isSelf
+                        ? 'No podés modificar tus propios permisos.'
+                        : locked
+                            ? (isAdmin ? 'Solo un administrador puede modificar a otro administrador.' : 'Solo un administrador puede modificar a un gerente.')
+                            : isAdmin
+                                ? 'Los administradores tienen todos los permisos.'
+                                : p.role === 'visitor'
+                                    ? 'Pasalo a Usuario para poder darle permisos.'
+                                    : null
+                    const values = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, isAdmin || p[k]])) as Record<PermissionKey, boolean>
+
+                    return (
+                        <li key={p.id} className="space-y-4 rounded-2xl border border-line bg-ivory p-4 shadow-sm">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-base font-semibold">{p.full_name ?? '—'}</span>
+                                        {isSelf && <span className="rounded-full bg-straw-2 px-2 py-0.5 text-xs font-semibold text-bark">vos</span>}
+                                        {isManager && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">Gerente</span>}
+                                    </div>
+                                    <div className="break-all text-sm text-stone-500">{p.email}</div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <select value={p.role} disabled={locked || pending} aria-label={`Rol de ${p.email}`}
+                                        onChange={(e) => run(() => setRole(p.id, e.target.value as AppRole))}
+                                        className="field mt-0 w-auto">
+                                        <option value="visitor">{ROLE_LABEL.visitor}</option>
+                                        <option value="user">{ROLE_LABEL.user}</option>
+                                        {(viewerIsAdmin || isAdmin) && <option value="admin">{ROLE_LABEL.admin}</option>}
+                                    </select>
+                                    {!locked && (
+                                        <button disabled={pending} className="btn btn-danger text-sm"
+                                            onClick={() => confirm(`¿Revocar acceso a ${p.email}?`) && run(() => revokeAccess(p.id))}>
+                                            Revocar
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {note && <p className="text-sm text-stone-600">{note}</p>}
+
+                            <PermissionGrid
+                                values={values}
+                                disabled={locked || isAdmin || p.role === 'visitor' || pending}
+                                lockedKeys={viewerIsAdmin ? [] : ['can_manage_users']}
+                                onToggle={(k, checked) => run(() => setPermission(p.id, k, checked))}
+                            />
+                        </li>
+                    )
+                })}
+            </ul>
         </div>
     )
 }

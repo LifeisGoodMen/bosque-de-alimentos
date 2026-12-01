@@ -19,6 +19,22 @@ export async function requireAdmin(): Promise<Profile> {
     return profile
 }
 
+/** Admin, o usuario con el permiso de gestionar usuarios (gerente). */
+export function hasUserManagement(p: Profile | null): boolean {
+    return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_manage_users))
+}
+
+export async function canManageUsers(): Promise<boolean> {
+    return hasUserManagement(await getCurrentProfile())
+}
+
+export async function requireUserManager(): Promise<Profile> {
+    const profile = await getCurrentProfile()
+    if (!profile) redirect('/login?next=/admin/users')
+    if (!hasUserManagement(profile)) redirect('/')
+    return profile
+}
+
 export async function canEditTerrain(): Promise<boolean> {
     const p = await getCurrentProfile()
     return !!p && (p.role === 'admin' || (p.role === 'user' && p.can_edit_terrain))

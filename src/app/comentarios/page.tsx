@@ -21,7 +21,7 @@ export default async function CommentsPage() {
     }
 
     const canModerate =
-        !!profile && (profile.role === 'admin' || (profile.role === 'user' && profile.can_delete_comments))
+        !!profile && (profile.role === 'admin' || (profile.role === 'user' && profile.can_moderate_comments))
 
     return (
         <main className="min-h-dvh bg-paper px-3 pb-6 pt-3 text-ink">

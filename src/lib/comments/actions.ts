@@ -11,7 +11,7 @@ export async function postComment(body: string): Promise<CommentResult> {
 
     const text = body.trim()
     if (!text) return { error: 'Escribí algo antes de publicar' }
-    if (text.length > 1000) return { error: 'Máximo 1000 caracteres' }
+    if (text.length > 300) return { error: 'Máximo 300 caracteres' }
 
     const supabase = await createClient()
     const { error } = await supabase.from('visitor_comments').insert({ body: text })
