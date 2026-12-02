@@ -1,12 +1,14 @@
 'use client'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { deleteNews } from '@/lib/news/actions'
 import { NEWS_AUTHOR } from '@/lib/news/constants'
 import { formatNewsDate } from '@/lib/news/format'
 import type { NewsPost } from '@/types/news'
 
-export function NewsCard({ post, canDelete }: { post: NewsPost; canDelete: boolean }) {
+export function NewsCard({ post, canDelete, detail = false }: { post: NewsPost; canDelete: boolean; detail?: boolean }) {
+    const router = useRouter()
     const [pending, start] = useTransition()
     const [err, setErr] = useState<string | null>(null)
 
@@ -15,6 +17,7 @@ export function NewsCard({ post, canDelete }: { post: NewsPost; canDelete: boole
         start(async () => {
             const res = await deleteNews(post.id)
             setErr(res.error ?? null)
+            if (res.ok && detail) router.push('/noticias')   // la noticia ya no existe
         })
     }
 
@@ -41,7 +44,9 @@ export function NewsCard({ post, canDelete }: { post: NewsPost; canDelete: boole
                     {canDelete && (
                         <button onClick={remove} disabled={pending} className="btn btn-danger text-sm">🗑 Eliminar</button>
                     )}
-                    <Link href={`/noticias/${post.id}`} className="btn text-sm text-forest">Ver y comentar ›</Link>
+                    {!detail && (
+                        <Link href={`/noticias/${post.id}`} className="btn text-sm text-forest">Ver y comentar ›</Link>
+                    )}
                 </div>
             </footer>
             {err && <p className="text-sm text-red-600">{err}</p>}

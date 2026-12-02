@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { NEWS_PAGE_SIZE } from '@/lib/news/constants'
-import type { NewsPost } from '@/types/news'
+import type { NewsComment, NewsPost, NewsReply } from '@/types/news'
 
 interface Row {
     id: string
@@ -46,4 +46,47 @@ export async function getNewsPage(requestedPage: number): Promise<NewsPage> {
         comment_count: r.news_comments?.[0]?.count ?? 0,
     }))
     return { posts, page, totalPages, total }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Una noticia por id, o null si no existe (o el id no es válido). */
+export async function getNewsById(id: string): Promise<Omit<NewsPost, 'comment_count'> | null> {
+    if (!UUID_RE.test(id)) return null
+    const supabase = await createClient()
+    const { data, error } = await supabase
+        .from('news_posts').select('id, title, body, created_at').eq('id', id).maybeSingle()
+    if (error) throw new Error(error.message)
+    return data
+}
+
+interface CommentRow {
+    id: string
+    author_id: string
+    author_name: string | null
+    author_avatar: string | null
+    body: string
+    created_at: string
+    news_replies: NewsReply | NewsReply[] | null
+}
+
+/** Comentarios de una noticia (más viejos primero), cada uno con su respuesta si la tiene. */
+export async function getNewsComments(newsId: string): Promise<NewsComment[]> {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+        .from('news_comments')
+        .select('id, author_id, author_name, author_avatar, body, created_at, news_replies(id, body, created_at)')
+        .eq('news_id', newsId)
+        .order('created_at', { ascending: true })
+    if (error) throw new Error(error.message)
+
+    return ((data ?? []) as unknown as CommentRow[]).map((r) => ({
+        id: r.id,
+        author_id: r.author_id,
+        author_name: r.author_name,
+        author_avatar: r.author_avatar,
+        body: r.body,
+        created_at: r.created_at,
+        reply: (Array.isArray(r.news_replies) ? r.news_replies[0] : r.news_replies) ?? null,
+    }))
 }

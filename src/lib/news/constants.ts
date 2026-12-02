@@ -1,4 +1,4 @@
-/** Cuántas noticias se muestran por página en /noticias. */
+/** Cuántas noticias se muestran por página en /noticias. Cambiá este número y listo. */
 export const NEWS_PAGE_SIZE = 10
 
 /** Todas las noticias y respuestas se firman con este nombre, nunca con el de una persona. */
