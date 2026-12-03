@@ -80,6 +80,7 @@ export function MapView({
     const [catsOpen, setCatsOpen] = useState(false)
     const [removeMode, setRemoveMode] = useState(false)
     const [filtersOpen, setFiltersOpen] = useState(false)
+    const [terrainOpen, setTerrainOpen] = useState(false)
     const [filterCats, setFilterCats] = useState<string[]>([])
     const [filterTags, setFilterTags] = useState<string[]>([])
     const [err, setErr] = useState<string | null>(null)
@@ -108,7 +109,7 @@ export function MapView({
     )
 
     const closePanels = () => {
-        setForm(null); setBform(null); setPinForm(null); setCatsOpen(false); setRemoveMode(false)
+        setForm(null); setBform(null); setPinForm(null); setCatsOpen(false); setRemoveMode(false); setTerrainOpen(false)
     }
     const select = (s: Sel | null) => { setSelected(s); setRemoveMode(false); if (s) setCatsOpen(false) }
 
@@ -176,7 +177,7 @@ export function MapView({
             return {
                 draft: { bedCode: form.bed_code, lateral: lat, along: al } as Draft,
                 points: [bedPointToTerrain(bed, lat, al)],
-                r: plantRadius(), color: colorOf(form.category_id), isPin: false,
+                r: plantRadius() * 1.6, color: colorOf(form.category_id), isPin: false,
             }
         }
         if (bform) {
@@ -193,7 +194,7 @@ export function MapView({
                 .map((sl) => bedPointToTerrain(bed, sl.lateral, sl.along))
             return {
                 draft: { bedCode: bform.bed_code, lateral: lat, along: al } as Draft,
-                points: pts, r: plantRadius(s), color: colorOf(bform.category_id), isPin: false,
+                points: pts, r: plantRadius(s) * 1.2, color: colorOf(bform.category_id), isPin: false,
             }
         }
         if (pinForm) {
@@ -258,11 +259,13 @@ export function MapView({
                 else if (pinForm) setPinForm({ ...pinForm, ...patch })
             }}
         >
-            {canEdit && <TerrainEditor saved={config} draft={draftCfg} onChange={setDraftCfg} />}
+            {canEdit && terrainOpen && (
+                <TerrainEditor saved={config} draft={draftCfg} onChange={setDraftCfg} onClose={() => setTerrainOpen(false)} />
+            )}
 
             {/* Barra superior: una sola fila con scroll horizontal */}
             <div data-no-zoom {...stop}
-                className="absolute left-2 right-14 top-7 z-10 flex touch-pan-x items-center gap-2 overflow-x-auto pb-1">
+                className="absolute inset-x-2 top-7 z-10 flex touch-pan-x items-center gap-2 overflow-x-auto pb-1">
                 <button onClick={() => setFiltersOpen((o) => !o)}
                     className={`${tbtn} ${filtering ? 'ring-2 ring-river' : ''}`}>
                     ⚙ Filtros{filtering ? ` (${filterCats.length + filterTags.length})` : ''} {filtersOpen ? '▲' : '▼'}
@@ -273,6 +276,9 @@ export function MapView({
                         <button onClick={startNewBatch} className={tbtn}>＋ Lote</button>
                         <button onClick={() => { closePanels(); setSelected(null); setCatsOpen(true) }} className={tbtn}>🎨 Categorías</button>
                     </>
+                )}
+                {canEdit && (
+                    <button onClick={() => { closePanels(); setSelected(null); setTerrainOpen(true) }} className={tbtn}>⚙ Terreno</button>
                 )}
             </div>
 

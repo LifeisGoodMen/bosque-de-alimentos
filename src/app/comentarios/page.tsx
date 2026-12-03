@@ -1,15 +1,18 @@
 import { PageHeader } from '@/components/PageHeader'
 import { getCurrentProfile, taskAccess } from '@/lib/auth'
-import { getComments } from '@/lib/comments/queries'
+import { getCommentsPage } from '@/lib/comments/queries'
+import { Pagination } from '@/components/news/Pagination'
 import { CommentsView } from '@/components/comments/CommentsView'
 
-export default async function CommentsPage() {
+export default async function CommentsPage({ searchParams }: { searchParams: Promise<{ pagina?: string }> }) {
+    const { pagina } = await searchParams
+    const requested = Number.parseInt(pagina ?? '1', 10)
     const profile = await getCurrentProfile()
     const access = await taskAccess()
 
-    let comments
+    let data
     try {
-        comments = await getComments()
+        data = await getCommentsPage(Number.isFinite(requested) ? requested : 1)
     } catch (e) {
         return (
             <main className="min-h-dvh bg-paper p-4 text-ink">
@@ -27,7 +30,11 @@ export default async function CommentsPage() {
         <main className="min-h-dvh bg-paper px-3 pb-6 pt-3 text-ink">
             <PageHeader current="comentarios" showTasks={access.view} />
             <h1 className="mx-auto mb-4 mt-4 max-w-2xl text-3xl font-semibold">Nuestros visitantes dicen</h1>
-            <CommentsView comments={comments} userId={profile?.id ?? null} canModerate={canModerate} />
+            <CommentsView comments={data.comments} userId={profile?.id ?? null} canModerate={canModerate} />
+            <div className="mx-auto max-w-2xl">
+                <Pagination page={data.page} totalPages={data.totalPages} basePath="/comentarios"
+                    prevLabel="‹ Más nuevos" nextLabel="Más antiguos ›" label="Páginas de comentarios" />
+            </div>
         </main>
     )
 }

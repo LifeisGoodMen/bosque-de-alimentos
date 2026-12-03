@@ -5,40 +5,33 @@ import { NavLinks } from '@/components/NavLinks'
 export default async function Home() {
   const profile = await getCurrentProfile()
   const access = await taskAccess()
+  const name = profile ? (profile.full_name ?? profile.email).split(' ')[0] : null
 
   return (
-    <main className="mx-auto w-full max-w-md space-y-6 px-4 py-8">
-      <header className="space-y-1">
+    <main className="mx-auto w-full max-w-md space-y-6 px-4 pb-10 pt-4">
+      {/* Barra de sesión: discreta, arriba */}
+      <div className="flex min-h-11 items-center justify-end gap-3 text-sm">
+        {profile ? (
+          <>
+            <span className="truncate text-stone-600">Hola, <b className="text-ink">{name}</b></span>
+            <form action="/auth/signout" method="post">
+              <button className="min-h-11 px-1 font-semibold text-forest underline">Salir</button>
+            </form>
+          </>
+        ) : (
+          <Link href="/login" className="flex min-h-11 items-center rounded-full border border-forest px-4 font-semibold text-forest hover:bg-emerald-50">
+            Ingresar con Google
+          </Link>
+        )}
+      </div>
+
+      <header className="space-y-2 text-center">
+        <p className="text-5xl" aria-hidden>🌳</p>
+        <h1 className="text-balance text-3xl font-semibold leading-tight sm:text-4xl">Bosque de Alimentos</h1>
         <p className="text-sm font-semibold uppercase tracking-wider text-bark">Agroecología · Agroforestería</p>
-        <h1 className="text-4xl font-semibold leading-tight">🌳 Bosque de Alimentos</h1>
       </header>
 
       <NavLinks showTasks={access.view} showAdmin={hasUserManagement(profile)} />
-
-      {profile ? (
-        <section className="space-y-3 rounded-2xl border border-line bg-ivory p-4 text-sm shadow-sm">
-          <p className="text-ink">
-            Hola, <b>{profile.full_name ?? profile.email}</b>
-          </p>
-          <p>
-            <span className="rounded-full bg-straw-2 px-2.5 py-0.5 text-xs font-semibold text-bark">
-              Rol: {profile.role}
-            </span>
-          </p>
-          <form action="/auth/signout" method="post">
-            <button className="min-h-11 rounded-lg border border-line bg-white px-4 font-medium text-ink hover:border-forest">
-              Salir
-            </button>
-          </form>
-        </section>
-      ) : (
-        <Link
-          href="/login"
-          className="flex min-h-12 items-center justify-center rounded-xl bg-forest px-5 text-base font-semibold text-white hover:bg-emerald-800"
-        >
-          Ingresar con Google
-        </Link>
-      )}
     </main>
   )
 }

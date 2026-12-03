@@ -31,11 +31,12 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ id:
     return (
         <main className="min-h-dvh bg-paper px-3 pb-6 pt-3 text-ink">
             <PageHeader current="noticias" showTasks={access.view} />
-            <div className="mx-auto mt-4 max-w-2xl space-y-6">
-                <Link href="/noticias" className="inline-flex min-h-11 items-center text-sm font-semibold text-bark hover:underline">
+            <div className="mx-auto mt-3 max-w-2xl space-y-3">
+                <Link href="/noticias" className="btn min-h-10 w-fit px-3 text-sm text-forest">
                     ‹ Todas las noticias
                 </Link>
                 <NewsCard post={{ ...post, comment_count: comments.length }} canDelete={canManage} detail />
+                <div className="pt-3" />
                 <NewsComments newsId={post.id} comments={comments} userId={profile?.id ?? null} canManage={canManage} />
             </div>
         </main>

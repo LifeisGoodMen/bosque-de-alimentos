@@ -1,3 +1,6 @@
+'use client'
+import { useState } from 'react'
+
 export function Panel({
     title, onClose, children, footer,
 }: {
@@ -6,6 +9,9 @@ export function Panel({
     children: React.ReactNode
     footer?: React.ReactNode
 }) {
+    // Minimizado (solo celular): queda el título y los botones de abajo, y el mapa se ve casi entero
+    const [min, setMin] = useState(false)
+
     return (
         <aside
             data-no-zoom
@@ -16,9 +22,15 @@ export function Panel({
             <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden />
             <div className="flex items-center justify-between border-b border-line pl-4">
                 <h2 className="font-display text-lg font-semibold">{title}</h2>
-                <button onClick={onClose} className="h-11 w-11 text-xl text-stone-500 hover:text-ink" aria-label="Cerrar">✕</button>
+                <div className="flex">
+                    <button onClick={() => setMin((m) => !m)} className="h-11 w-11 text-xl text-stone-500 hover:text-ink sm:hidden"
+                        aria-label={min ? 'Expandir panel' : 'Minimizar panel'} aria-expanded={!min}>
+                        {min ? '▴' : '▾'}
+                    </button>
+                    <button onClick={onClose} className="h-11 w-11 text-xl text-stone-500 hover:text-ink" aria-label="Cerrar">✕</button>
+                </div>
             </div>
-            <div className="min-h-0 space-y-3 overflow-y-auto p-4">{children}</div>
+            <div className={`min-h-0 space-y-3 overflow-y-auto p-4 ${min ? 'hidden sm:block' : ''}`}>{children}</div>
             {footer && (
                 <div className="space-y-2 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
             )}

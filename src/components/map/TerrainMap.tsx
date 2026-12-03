@@ -293,6 +293,8 @@ export function TerrainMap({
                                 const color = (b.category_id && catColor.get(b.category_id)) || 'var(--muted)'
                                 const isSel = selected?.kind === 'batch' && selected.id === b.id
                                 const editing = removeMode && isSel
+                                // Más grandes mientras se selecciona o se quitan plantas (sin pisarse entre sí)
+                                const pr = Math.min(r * (editing ? 1.5 : isSel ? 1.25 : 1), b.spacing_m * 0.48)
 
                                 const bb = batchBounds(b)
                                 const p1 = bedPointToTerrain(bed, bb.latMin, bb.alongMin)
@@ -321,10 +323,10 @@ export function TerrainMap({
                                             return (
                                                 <g key={s.slot}>
                                                     {gone ? (
-                                                        <circle cx={pt.x} cy={pt.y} r={r} fill="none" stroke="var(--muted)" strokeWidth={1}
+                                                        <circle cx={pt.x} cy={pt.y} r={pr} fill="none" stroke="var(--muted)" strokeWidth={1}
                                                             strokeDasharray="2 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                                                     ) : (
-                                                        <circle cx={pt.x} cy={pt.y} r={r} fill={color} stroke="var(--ivory)" strokeWidth={1}
+                                                        <circle cx={pt.x} cy={pt.y} r={pr} fill={color} stroke="var(--ivory)" strokeWidth={1}
                                                             vectorEffect="non-scaling-stroke" pointerEvents="none" />
                                                     )}
                                                     {editing && (
@@ -345,14 +347,15 @@ export function TerrainMap({
                                 const pt = bedPointToTerrain(bed, p.lateral_m, p.along_m)
                                 const r = rr(plantRadius())
                                 const isSel = selected?.kind === 'plant' && selected.id === p.id
+                                const rd = isSel ? Math.max(r * 1.6, 4 / view.k) : r   // más grande al seleccionarla
                                 return (
                                     <g key={p.id} className="cursor-pointer" opacity={dimmed.has(p.id) ? 0.15 : 1}
                                         onClick={(e) => handle(e, () => onSelect({ kind: 'plant', id: p.id }))}>
-                                        <circle cx={pt.x} cy={pt.y} r={Math.max(r * 1.6, 5 / view.k)} fill="transparent" />
-                                        <circle cx={pt.x} cy={pt.y} r={r} fill={(p.category_id && catColor.get(p.category_id)) || 'var(--muted)'}
+                                        <circle cx={pt.x} cy={pt.y} r={Math.max(rd * 1.6, 5 / view.k)} fill="transparent" />
+                                        <circle cx={pt.x} cy={pt.y} r={rd} fill={(p.category_id && catColor.get(p.category_id)) || 'var(--muted)'}
                                             stroke="var(--ivory)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                                         {isSel && (
-                                            <circle cx={pt.x} cy={pt.y} r={r * 2.2} fill="none" stroke="var(--select)" strokeWidth={2.5}
+                                            <circle cx={pt.x} cy={pt.y} r={rd * 1.9} fill="none" stroke="var(--select)" strokeWidth={2.5}
                                                 vectorEffect="non-scaling-stroke" pointerEvents="none" />
                                         )}
                                     </g>
@@ -377,7 +380,7 @@ export function TerrainMap({
 
                             {/* Vista previa provisional (planta o lote) */}
                             {draftPoints.map((p, i) => (
-                                <circle key={i} cx={p.x} cy={p.y} r={rr(draftR)} fill={draftColor} fillOpacity={0.85}
+                                <circle key={i} cx={p.x} cy={p.y} r={Math.max(draftR, 3 / view.k)} fill={draftColor} fillOpacity={0.85}
                                     stroke="var(--ink)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                             ))}
 
@@ -398,7 +401,7 @@ export function TerrainMap({
                                     ) : (
                                         <>
                                             <circle cx={anchor.x} cy={anchor.y} r={Math.max(0.5, 10 / view.k)} fill="transparent" />
-                                            <circle cx={anchor.x} cy={anchor.y} r={rr(draftR) * 2} fill="none" stroke="var(--ink)"
+                                            <circle cx={anchor.x} cy={anchor.y} r={Math.max(draftR, 3 / view.k) * 2} fill="none" stroke="var(--ink)"
                                                 strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
                                         </>
                                     )}
@@ -416,7 +419,7 @@ export function TerrainMap({
                 {children}
 
                 {/* Controles */}
-                <div className="absolute right-3 top-3 flex flex-col gap-1"
+                <div className="absolute right-2 top-[4.75rem] flex flex-col gap-1"
                     onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
                     <button onClick={() => zoomCenter(1.3)} className="h-11 w-11 rounded-xl border border-line bg-ivory text-xl font-semibold text-ink shadow-sm hover:border-forest">+</button>
                     <button onClick={() => zoomCenter(1 / 1.3)} className="h-11 w-11 rounded-xl border border-line bg-ivory text-xl font-semibold text-ink shadow-sm hover:border-forest">−</button>

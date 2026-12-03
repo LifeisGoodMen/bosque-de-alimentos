@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { deleteComment, postComment } from '@/lib/comments/actions'
 import type { VisitorComment } from '@/types/comments'
 import { ProfileNotice } from './ProfileNotice'
+import { formatShortDate } from '@/lib/news/format'
 
 interface Props {
     comments: VisitorComment[]
@@ -12,17 +13,6 @@ interface Props {
 }
 
 const MAX = 300
-
-function ago(iso: string) {
-    const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
-    if (m < 1) return 'recién'
-    if (m < 60) return `hace ${m} min`
-    const h = Math.floor(m / 60)
-    if (h < 24) return `hace ${h} h`
-    const d = Math.floor(h / 24)
-    if (d < 30) return `hace ${d} d`
-    return new Date(iso).toLocaleDateString('es-UY')
-}
 
 export function CommentsView({ comments, userId, canModerate }: Props) {
     const [text, setText] = useState('')
@@ -110,7 +100,7 @@ export function CommentsView({ comments, userId, canModerate }: Props) {
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-baseline justify-between gap-2">
                                         <b className="truncate text-sm">{c.author_name ?? 'Visitante'}</b>
-                                        <span className="shrink-0 text-xs text-stone-500">{ago(c.created_at)}</span>
+                                        <span className="shrink-0 text-xs text-stone-500">{formatShortDate(c.created_at)}</span>
                                     </div>
                                     <p className="mt-0.5 whitespace-pre-wrap break-words text-stone-800">{c.body}</p>
                                     {(canModerate || mine) && (
