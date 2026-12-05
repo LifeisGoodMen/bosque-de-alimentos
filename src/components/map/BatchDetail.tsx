@@ -3,13 +3,15 @@ import { useState, useTransition } from 'react'
 import { deleteBatch, setRemovedSlots } from '@/lib/map/batch-actions'
 import { batchBounds, bedLabel } from '@/lib/map/layout'
 import { fmtDate, fmtNum } from '@/lib/map/format'
-import type { Batch, PlantCategory } from '@/types/map'
+import type { Batch, PlantCategory, Species } from '@/types/map'
 import { Panel } from './Panel'
+import { SpeciesInfo } from './SpeciesInfo'
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${fmtNum(n)} m`
 
 interface Props {
     batch: Batch
+    species: Species | undefined
     category: PlantCategory | undefined
     canManage: boolean
     removeMode: boolean
@@ -18,7 +20,7 @@ interface Props {
     onClose: () => void
 }
 
-export function BatchDetail({ batch, category, canManage, removeMode, onToggleRemove, onEdit, onClose }: Props) {
+export function BatchDetail({ batch, species, category, canManage, removeMode, onToggleRemove, onEdit, onClose }: Props) {
     const [pending, start] = useTransition()
     const [error, setError] = useState<string | null>(null)
 
@@ -33,7 +35,7 @@ export function BatchDetail({ batch, category, canManage, removeMode, onToggleRe
         })
 
     const empty = () => {
-        if (!confirm(`¿Vaciar el lote "${batch.name}"? Se eliminan las ${total - removed} plantas del mapa.`)) return
+        if (!confirm(`¿Vaciar el lote de "${species?.name ?? 'esta especie'}"? Se eliminan las ${total - removed} plantas del mapa.`)) return
         start(async () => {
             const res = await deleteBatch(batch.id)
             if (res.error) setError(res.error)
@@ -58,17 +60,7 @@ export function BatchDetail({ batch, category, canManage, removeMode, onToggleRe
                 ) : undefined
             }
         >
-            <div>
-                <div className="font-display text-xl font-semibold leading-tight text-forest">{batch.name}</div>
-                {batch.scientific_name && <div className="italic text-stone-600">{batch.scientific_name}</div>}
-            </div>
-
-            {category && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-semibold">
-                    <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: category.color }} />
-                    {category.name}
-                </span>
-            )}
+            <SpeciesInfo species={species} category={category} />
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                 <dt className="text-stone-500">Plantas</dt>
@@ -79,16 +71,9 @@ export function BatchDetail({ batch, category, canManage, removeMode, onToggleRe
                 <dt className="text-stone-500">Ubicación</dt><dd>{bedLabel(batch.bed_code)}</dd>
                 <dt className="text-stone-500">Tramo</dt><dd>de {fmtNum(b.alongMin)} a {fmtNum(b.alongMax)} m</dd>
                 <dt className="text-stone-500">Lateral</dt><dd>{signed(batch.lateral_m)}</dd>
-                {batch.planted_at && (<><dt className="text-stone-500">Plantado</dt><dd>{fmtDate(batch.planted_at)}</dd></>)}
+                <dt className="text-stone-500">Plantado</dt><dd>{batch.planted_at ? fmtDate(batch.planted_at) : 'sin fecha'}</dd>
             </dl>
 
-            {batch.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                    {batch.tags.map((t) => (
-                        <span key={t} className="rounded-md bg-straw-2/60 px-2 py-0.5 text-xs font-medium text-bark">#{t}</span>
-                    ))}
-                </div>
-            )}
             {batch.notes && <p className="whitespace-pre-wrap text-sm text-stone-700">{batch.notes}</p>}
 
             {canManage && (

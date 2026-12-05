@@ -3,8 +3,6 @@ import { revalidatePath } from 'next/cache'
 import { getCurrentProfile, taskAccess } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import type { TaskStatus } from '@/types/tasks'
-import { bedLimits, computeLayout } from '@/lib/map/layout'
-import { getTerrainConfig } from '@/lib/map/queries'
 
 
 export type TaskResult = { ok?: boolean; error?: string }
@@ -103,22 +101,17 @@ export async function changeStatus(id: string, status: TaskStatus): Promise<Task
 }
 
 
-const round3 = (n: number) => Math.round(n * 1000) / 1000
+const round2 = (n: number) => Math.round(n * 100) / 100
+const PIN_LIMIT = 500   // metros desde la puerta (coincide con la restricción de la base)
 
-/** Crea el pin de la tarea, o lo mueve si ya tiene uno. */
-export async function saveTaskPin(
-    taskId: string, bedCode: string, lateral: number, along: number
-): Promise<TaskResult> {
+/**
+ * Crea el pin de la tarea, o lo mueve si ya tiene uno.
+ * Posición en metros desde el centro de la puerta: x (+ derecha, − izquierda) e y (+ hacia el fondo).
+ */
+export async function saveTaskPin(taskId: string, x: number, y: number): Promise<TaskResult> {
     if (!(await taskAccess()).manage) return { error: NO_PERM }
-    if (!Number.isFinite(lateral) || !Number.isFinite(along)) return { error: 'Posición inválida' }
-
-    const layout = computeLayout(await getTerrainConfig())
-    const bed = layout.beds.find((b) => b.code === bedCode)
-    if (!bed) return { error: 'Cantero inexistente' }
-    const lim = bedLimits(bed)
-    if (Math.abs(lateral) > lim.maxLateral + 1e-6 || along < 0 || along > lim.maxAlong + 1e-6) {
-        return { error: 'La posición queda fuera del cantero' }
-    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { error: 'Posición inválida' }
+    if (Math.abs(x) > PIN_LIMIT || Math.abs(y) > PIN_LIMIT) return { error: 'La posición queda demasiado lejos' }
 
     const supabase = await createClient()
     const { data: task, error: e1 } = await supabase
@@ -126,10 +119,7 @@ export async function saveTaskPin(
     if (e1 || !task) return { error: 'No se encontró la tarea' }
     if (task.status === 'completed') return { error: 'Una tarea terminada no lleva pin' }
 
-    const { data: bedRow } = await supabase.from('beds').select('id').eq('code', bedCode).single()
-    if (!bedRow) return { error: 'No se encontró el cantero en la base' }
-
-    const pos = { bed_id: bedRow.id, lateral_m: round3(lateral), along_m: round3(along) }
+    const pos = { x_m: round2(x), y_m: round2(y) }
 
     if (task.pin_id) {
         const { data, error } = await supabase.from('map_pins').update(pos).eq('id', task.pin_id).select('id')

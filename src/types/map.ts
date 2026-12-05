@@ -24,18 +24,36 @@ export const TERRAIN_NUMERIC_KEYS = [
 export interface PlantCategory {
     id: string
     name: string
-    color: string
     sort_order: number
 }
 
+// Catálogo: lo que es igual para todas las plantas de una especie
+export interface Species {
+    id: string
+    name: string                    // nombre común
+    scientific_name: string | null
+    category_id: string | null
+    color: string                   // el color del punto en el mapa
+    tags: string[]
+    notes: string | null
+}
+
+export interface SpeciesInput {
+    id?: string
+    name: string
+    scientific_name: string
+    category_id: string | null
+    color: string
+    tags: string[]
+    notes: string
+}
+
+// Planta individual: solo especie + posición + fecha
 export interface Plant {
     id: string
     bed_code: string
-    category_id: string | null
-    common_name: string
-    scientific_name: string | null
+    species_id: string
     planted_at: string | null // 'YYYY-MM-DD'
-    tags: string[]
     notes: string | null
     lateral_m: number
     along_m: number
@@ -44,11 +62,8 @@ export interface Plant {
 export interface PlantInput {
     id?: string
     bed_code: string
-    common_name: string
-    scientific_name: string
-    category_id: string | null
+    species_id: string
     planted_at: string | null
-    tags: string[]
     notes: string
     lateral_m: number
     along_m: number
@@ -60,22 +75,16 @@ export interface PlantFormValues {
     bed_code: string
     lateral: string
     along: string
-    common_name: string
-    scientific_name: string
-    category_id: string
+    species_id: string
     planted_at: string
-    tags: string
     notes: string
 }
 
 export interface Batch {
     id: string
     bed_code: string
-    category_id: string | null
-    name: string
-    scientific_name: string | null
+    species_id: string
     planted_at: string | null
-    tags: string[]
     notes: string | null
     lines: number            // 1 o 2
     quantity: number         // plantas por línea
@@ -89,11 +98,8 @@ export interface Batch {
 export interface BatchInput {
     id?: string
     bed_code: string
-    name: string
-    scientific_name: string
-    category_id: string | null
+    species_id: string
     planted_at: string | null
-    tags: string[]
     notes: string
     lines: number
     quantity: number
@@ -112,12 +118,11 @@ export interface BatchFormValues {
     line_gap: string
     lateral: string
     along: string
-    name: string
-    scientific_name: string
-    category_id: string
+    species_id: string
     planted_at: string
-    tags: string
     notes: string
+    // Al crear: 'auto' = según el tipo de cantero; o elegido a mano
+    mode: 'auto' | 'lote' | 'individual'
 }
 
 export type Sel = { kind: 'plant' | 'batch' | 'pin'; id: string }

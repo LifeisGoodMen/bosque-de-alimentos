@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
-import { getBatches, getCategories, getPlants, getTerrainConfig } from '@/lib/map/queries'
+import { getBatches, getCategories, getPlants, getSpecies, getTerrainConfig } from '@/lib/map/queries'
 import { getTasks } from '@/lib/tasks/queries'
 import { canEditTerrain, canManageMap, getCurrentProfile, taskAccess } from '@/lib/auth'
 import { MapView } from '@/components/map/MapView'
@@ -15,12 +15,12 @@ export default async function MapPage({
 
     let data
     try {
-        const [config, plants, batches, categories, tasks] = await Promise.all([
-            getTerrainConfig(), getPlants(), getBatches(), getCategories(),
+        const [config, plants, batches, categories, species, tasks] = await Promise.all([
+            getTerrainConfig(), getPlants(), getBatches(), getCategories(), getSpecies(),
             // Sin permiso, ni siquiera se consultan las tareas
             access.view ? getTasks() : Promise.resolve([] as Task[]),
         ])
-        data = { config, plants, batches, categories, tasks: tasks.filter((t) => t.status !== 'completed') }
+        data = { config, plants, batches, categories, species, tasks: tasks.filter((t) => t.status !== 'completed') }
     } catch (e) {
         return (
             <main className="mx-auto max-w-3xl p-6">
@@ -43,6 +43,7 @@ export default async function MapPage({
                 plants={data.plants}
                 batches={data.batches}
                 categories={data.categories}
+                species={data.species}
                 tasks={data.tasks}
                 access={access}
                 userId={profile?.id ?? ''}

@@ -2,9 +2,8 @@ export type TaskStatus = 'not_started' | 'in_progress' | 'in_review' | 'complete
 
 export interface TaskPin {
     id: string
-    bed_code: string
-    lateral_m: number
-    along_m: number
+    x_m: number   // metros desde el centro de la puerta (+ derecha, − izquierda)
+    y_m: number   // metros desde la puerta (+ hacia el fondo, − hacia la calle)
 }
 
 export interface Task {
@@ -32,7 +31,6 @@ export interface TaskAccess {
 
 export interface PinFormValues {
     taskId: string
-    bed_code: string   // vacío hasta que se toca el mapa
-    lateral: string
-    along: string
+    x: string   // vacío hasta que se toca el mapa
+    y: string
 }

@@ -3,8 +3,9 @@ import { useState, useTransition } from 'react'
 import { savePlant } from '@/lib/map/plant-actions'
 import { bedLabel, bedLimits, type BedRect } from '@/lib/map/layout'
 import { fmtNum, toNum } from '@/lib/map/format'
-import type { PlantCategory, PlantFormValues } from '@/types/map'
+import type { PlantCategory, PlantFormValues, Species } from '@/types/map'
 import { Panel } from './Panel'
+import { SpeciesPicker } from './SpeciesPicker'
 
 const input = 'field'
 
@@ -15,9 +16,11 @@ interface Props {
     onSaved: (id: string) => void
     beds: BedRect[]
     categories: PlantCategory[]
+    species: Species[]
+    allTags: string[]
 }
 
-export function PlantForm({ values, onChange, onClose, onSaved, beds, categories }: Props) {
+export function PlantForm({ values, onChange, onClose, onSaved, beds, categories, species, allTags }: Props) {
     const [pending, start] = useTransition()
     const [error, setError] = useState<string | null>(null)
 
@@ -29,7 +32,7 @@ export function PlantForm({ values, onChange, onClose, onSaved, beds, categories
     const submit = () => {
         const lateral = toNum(values.lateral)
         const along = toNum(values.along)
-        if (!values.common_name.trim()) { setError('Falta el nombre común'); return }
+        if (!values.species_id) { setError('Elegí una especie'); return }
         if (!Number.isFinite(lateral) || !Number.isFinite(along)) { setError('Posición inválida'); return }
         if (lim && (Math.abs(lateral) > lim.maxLateral || along < 0 || along > lim.maxAlong)) {
             setError('La posición queda fuera del cantero'); return
@@ -39,11 +42,8 @@ export function PlantForm({ values, onChange, onClose, onSaved, beds, categories
             const res = await savePlant({
                 id: values.id,
                 bed_code: values.bed_code,
-                common_name: values.common_name,
-                scientific_name: values.scientific_name,
-                category_id: values.category_id || null,
+                species_id: values.species_id,
                 planted_at: values.planted_at || null,
-                tags: values.tags.split(','),
                 notes: values.notes,
                 lateral_m: lateral,
                 along_m: along,
@@ -74,26 +74,13 @@ export function PlantForm({ values, onChange, onClose, onSaved, beds, categories
                 Tocá el mapa o arrastrá el marcador para ubicarla, o escribí los valores. Hasta confirmar, no queda fija.
             </p>
 
-            <label className="block text-sm">Nombre común *
-                <input className={input} value={values.common_name} onChange={(e) => set('common_name', e.target.value)} />
-            </label>
-            <label className="block text-sm">Nombre científico
-                <input className={`${input} italic`} value={values.scientific_name} onChange={(e) => set('scientific_name', e.target.value)} />
-            </label>
-            <label className="block text-sm">Categoría
-                <select className={input} value={values.category_id} onChange={(e) => set('category_id', e.target.value)}>
-                    <option value="">Sin categoría</option>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-            </label>
-            <label className="block text-sm">Fecha de plantado
+            <SpeciesPicker species={species} categories={categories} allTags={allTags}
+                value={values.species_id} onChange={(id) => set('species_id', id)} />
+            <label className="block text-sm font-semibold">Fecha de plantado
                 <input type="date" className={input} value={values.planted_at} onChange={(e) => set('planted_at', e.target.value)} />
             </label>
-            <label className="block text-sm">Etiquetas (separadas por coma)
-                <input className={input} placeholder="nativa, fija nitrógeno" value={values.tags} onChange={(e) => set('tags', e.target.value)} />
-            </label>
-            <label className="block text-sm">Notas
-                <textarea rows={3} className={input} value={values.notes} onChange={(e) => set('notes', e.target.value)} />
+            <label className="block text-sm font-semibold">Nota de esta planta (opcional)
+                <textarea rows={2} className={input} value={values.notes} onChange={(e) => set('notes', e.target.value)} />
             </label>
 
             <section className="space-y-2 rounded-xl border border-line bg-paper p-3">

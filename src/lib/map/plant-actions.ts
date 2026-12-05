@@ -9,7 +9,7 @@ import type { PlantInput } from '@/types/map'
 export type ActionResult = { ok?: boolean; error?: string; id?: string }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const HEX_RE = /^#[0-9a-f]{6}$/i
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const NO_PERM = 'No tenés permiso para gestionar el mapa'
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 
@@ -17,22 +17,14 @@ export async function savePlant(input: PlantInput): Promise<ActionResult> {
     if (!(await canManageMap())) return { error: NO_PERM }
     const me = await getCurrentProfile()
 
-    const common = input.common_name.trim()
-    if (!common || common.length > 120) return { error: 'El nombre común es obligatorio (máx. 120 caracteres)' }
-    const sci = input.scientific_name.trim()
-    if (sci.length > 120) return { error: 'El nombre científico es demasiado largo' }
+    if (!UUID_RE.test(input.species_id)) return { error: 'Elegí una especie' }
     const notes = input.notes.trim()
-    if (notes.length > 2000) return { error: 'Las notas son demasiado largas (máx. 2000)' }
+    if (notes.length > 500) return { error: 'La nota es demasiado larga (máx. 500)' }
 
     let planted: string | null = null
     if (input.planted_at) {
         if (!DATE_RE.test(input.planted_at)) return { error: 'Fecha inválida' }
         planted = input.planted_at
-    }
-
-    const tags = [...new Set(input.tags.map((t) => t.trim()).filter(Boolean))]
-    if (tags.length > 10 || tags.some((t) => t.length > 30)) {
-        return { error: 'Hasta 10 etiquetas de 30 caracteres como máximo' }
     }
 
     // La posición debe caer dentro del cantero (se valida con las medidas guardadas)
@@ -54,11 +46,8 @@ export async function savePlant(input: PlantInput): Promise<ActionResult> {
 
     const row = {
         bed_id: bedRow.id,
-        category_id: input.category_id || null,
-        common_name: common,
-        scientific_name: sci || null,
+        species_id: input.species_id,
         planted_at: planted,
-        tags,
         notes: notes || null,
         lateral_m: round3(lat),
         along_m: round3(along),
@@ -79,6 +68,18 @@ export async function savePlant(input: PlantInput): Promise<ActionResult> {
     return { ok: true, id: data.id }
 }
 
+/** Replantar: la planta sigue en su lugar con una fecha de plantado nueva. */
+export async function replantPlant(id: string, dateISO: string): Promise<ActionResult> {
+    if (!(await canManageMap())) return { error: NO_PERM }
+    if (!DATE_RE.test(dateISO)) return { error: 'Fecha inválida' }
+    const supabase = await createClient()
+    const { data, error } = await supabase.from('plants').update({ planted_at: dateISO }).eq('id', id).select('id')
+    if (error) return { error: error.message }
+    if (!data?.length) return { error: 'La base rechazó el cambio (permisos)' }
+    revalidatePath('/mapa')
+    return { ok: true }
+}
+
 export async function deletePlant(id: string): Promise<ActionResult> {
     if (!(await canManageMap())) return { error: NO_PERM }
     const supabase = await createClient()
@@ -89,16 +90,15 @@ export async function deletePlant(id: string): Promise<ActionResult> {
     return { ok: true }
 }
 
-export async function saveCategory(input: { id?: string; name: string; color: string }): Promise<ActionResult> {
+export async function saveCategory(input: { id?: string; name: string }): Promise<ActionResult> {
     if (!(await canManageMap())) return { error: NO_PERM }
     const name = input.name.trim()
     if (!name || name.length > 60) return { error: 'El nombre es obligatorio (máx. 60 caracteres)' }
-    if (!HEX_RE.test(input.color)) return { error: 'Color inválido' }
 
     const supabase = await createClient()
     const res = input.id
-        ? await supabase.from('plant_categories').update({ name, color: input.color }).eq('id', input.id).select('id')
-        : await supabase.from('plant_categories').insert({ name, color: input.color, sort_order: 100 }).select('id')
+        ? await supabase.from('plant_categories').update({ name }).eq('id', input.id).select('id')
+        : await supabase.from('plant_categories').insert({ name, sort_order: 100 }).select('id')
 
     if (res.error) {
         return { error: res.error.code === '23505' ? 'Ya existe una categoría con ese nombre' : res.error.message }

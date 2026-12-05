@@ -1,10 +1,12 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { saveBatch } from '@/lib/map/batch-actions'
+import { createPlantLine, saveBatch } from '@/lib/map/batch-actions'
+import { BED_TYPES, bedTypeOf } from '@/config/beds'
 import { batchFitError, bedLabel, bedLimits, type BedRect } from '@/lib/map/layout'
 import { fmtNum, toNum } from '@/lib/map/format'
-import type { BatchFormValues, PlantCategory } from '@/types/map'
+import type { BatchFormValues, PlantCategory, Species } from '@/types/map'
 import { Panel } from './Panel'
+import { SpeciesPicker } from './SpeciesPicker'
 
 const input = 'field'
 
@@ -12,12 +14,14 @@ interface Props {
     values: BatchFormValues
     onChange: (v: BatchFormValues) => void
     onClose: () => void
-    onSaved: (id: string) => void
+    onSaved: (id?: string) => void   // sin id cuando se cargaron plantas individuales
     beds: BedRect[]
     categories: PlantCategory[]
+    species: Species[]
+    allTags: string[]
 }
 
-export function BatchForm({ values, onChange, onClose, onSaved, beds, categories }: Props) {
+export function BatchForm({ values, onChange, onClose, onSaved, beds, categories, species, allTags }: Props) {
     const [pending, start] = useTransition()
     const [error, setError] = useState<string | null>(null)
     const [tramo, setTramo] = useState('')
@@ -25,6 +29,9 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
     const set = <K extends keyof BatchFormValues>(k: K, v: BatchFormValues[K]) => onChange({ ...values, [k]: v })
     const bed = beds.find((b) => b.code === values.bed_code)
     const lim = bed ? bedLimits(bed) : null
+
+    // Cómo se guarda: lote (grupo) o plantas individuales. Por defecto, según el tipo de cantero.
+    const mode = values.id ? 'lote' : values.mode === 'auto' ? BED_TYPES[bedTypeOf(values.bed_code)].loadMode : values.mode
 
     const lines = values.lines === '2' ? 2 : 1
     const q = Math.floor(toNum(values.quantity))
@@ -45,23 +52,22 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
     }
 
     const submit = () => {
-        if (!values.name.trim()) { setError('Falta el nombre'); return }
+        if (!values.species_id) { setError('Elegí una especie'); return }
         if (!valid) { setError('Revisá cantidad, separación y posición'); return }
         if (fitErr) { setError(fitErr); return }
         setError(null)
         start(async () => {
-            const res = await saveBatch({
+            const input = {
                 id: values.id,
                 bed_code: values.bed_code,
-                name: values.name,
-                scientific_name: values.scientific_name,
-                category_id: values.category_id || null,
+                species_id: values.species_id,
                 planted_at: values.planted_at || null,
-                tags: values.tags.split(','),
                 notes: values.notes,
                 lines, quantity: q, spacing_m: s, line_gap_m: lines === 2 ? gap : 0.4,
                 lateral_m: lat, along_start_m: along,
-            })
+            }
+            const res = mode === 'individual' ? await createPlantLine(input) : await saveBatch(input)
+            if (res.ok && mode === 'individual') { onSaved(); return }
             if (res.ok && res.id) onSaved(res.id)
             else setError(res.error ?? 'Error')
         })
@@ -69,7 +75,7 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
 
     return (
         <Panel
-            title={values.id ? 'Editar lote' : 'Nuevo lote'}
+            title={values.id ? 'Editar lote' : mode === 'individual' ? 'Cargar línea de plantas' : 'Nuevo lote'}
             onClose={onClose}
             footer={
                 <>
@@ -85,28 +91,34 @@ export function BatchForm({ values, onChange, onClose, onSaved, beds, categories
             }
         >
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800">
-                Tocá el mapa o arrastrá el marcador para ubicar el <b>inicio</b> del lote (cerca de la puerta). La vista previa muestra todas las plantas.
+                Tocá el mapa o arrastrá el marcador para ubicar el <b>inicio</b> (cerca de la puerta). La vista previa muestra todas las plantas.
             </p>
 
-            <label className="block text-sm">Nombre común *
-                <input className={input} placeholder="Tomate" value={values.name} onChange={(e) => set('name', e.target.value)} />
-            </label>
-            <label className="block text-sm">Nombre científico
-                <input className={`${input} italic`} value={values.scientific_name} onChange={(e) => set('scientific_name', e.target.value)} />
-            </label>
-            <label className="block text-sm">Categoría
-                <select className={input} value={values.category_id} onChange={(e) => set('category_id', e.target.value)}>
-                    <option value="">Sin categoría</option>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-            </label>
-            <label className="block text-sm">Fecha de plantado
+            {!values.id && (
+                <section className="space-y-2">
+                    <p className="text-sm font-semibold">Cómo se guarda</p>
+                    <div className="flex gap-2">
+                        {([['individual', '🌱 Plantas individuales'], ['lote', '📦 Lote']] as const).map(([m, label]) => (
+                            <button key={m} type="button" onClick={() => set('mode', m)} aria-pressed={mode === m}
+                                className={`btn flex-1 px-2 text-sm ${mode === m ? 'border-forest bg-emerald-50' : ''}`}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                    <p className="text-xs text-stone-600">
+                        {mode === 'individual'
+                            ? 'Cada planta se selecciona sola y tiene su propia fecha. Ideal para árboles.'
+                            : 'Se maneja como un grupo y se pueden quitar plantas sueltas. Ideal para cultivos de producción.'}
+                    </p>
+                </section>
+            )}
+
+            <SpeciesPicker species={species} categories={categories} allTags={allTags}
+                value={values.species_id} onChange={(id) => set('species_id', id)} />
+            <label className="block text-sm font-semibold">Fecha de plantado
                 <input type="date" className={input} value={values.planted_at} onChange={(e) => set('planted_at', e.target.value)} />
             </label>
-            <label className="block text-sm">Etiquetas (separadas por coma)
-                <input className={input} value={values.tags} onChange={(e) => set('tags', e.target.value)} />
-            </label>
-            <label className="block text-sm">Notas
+            <label className="block text-sm font-semibold">Nota (opcional)
                 <textarea rows={2} className={input} value={values.notes} onChange={(e) => set('notes', e.target.value)} />
             </label>
 

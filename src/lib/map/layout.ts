@@ -164,3 +164,14 @@ export function batchFitError(bed: BedRect, g: BatchGeom): string | null {
     }
     return null
 }
+/**
+ * Pines de tareas: posición en metros desde el centro de la puerta.
+ *   x: + a la derecha / − a la izquierda      y: + hacia el fondo / − hacia la calle
+ */
+export function pinToTerrain(layout: Layout, x_m: number, y_m: number) {
+  return { x: (layout.door.x1 + layout.door.x2) / 2 + x_m, y: layout.door.y - y_m }
+}
+
+export function terrainToPin(layout: Layout, x: number, y: number) {
+  return { x: x - (layout.door.x1 + layout.door.x2) / 2, y: layout.door.y - y }
+}

@@ -2,12 +2,13 @@
 import { useMemo, useOptimistic, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
-    Batch, BatchFormValues, Plant, PlantCategory, PlantFormValues, Sel, TerrainConfig,
+    Batch, BatchFormValues, Plant, PlantCategory, PlantFormValues, Sel, Species, TerrainConfig,
 } from '@/types/map'
 import type { PinFormValues, Task, TaskAccess } from '@/types/tasks'
 import { batchSlots, bedPointToTerrain, computeLayout, plantRadius } from '@/lib/map/layout'
 import { fmtNum, toNum } from '@/lib/map/format'
 import { setRemovedSlots } from '@/lib/map/batch-actions'
+import { allTagsOf } from '@/lib/map/species'
 import { STATUS_META } from '@/lib/tasks/status'
 import { TerrainMap, type Draft, type PinMark } from './TerrainMap'
 import { TerrainEditor } from './TerrainEditor'
@@ -16,6 +17,7 @@ import { PlantDetail } from './PlantDetail'
 import { BatchForm } from './BatchForm'
 import { BatchDetail } from './BatchDetail'
 import { CategoriesPanel } from './CategoriesPanel'
+import { SpeciesPanel } from './SpeciesPanel'
 import { PinDetail } from './PinDetail'
 import { PinPlacePanel } from './PinPlacePanel'
 
@@ -26,6 +28,7 @@ interface Props {
     plants: Plant[]
     batches: Batch[]
     categories: PlantCategory[]
+    species: Species[]
     tasks: Task[]            // tareas no terminadas (vacío si no hay permiso)
     access: TaskAccess
     userId: string
@@ -35,12 +38,12 @@ interface Props {
 
 const EMPTY_PLANT: PlantFormValues = {
     bed_code: 'C02', lateral: '0', along: '1',
-    common_name: '', scientific_name: '', category_id: '', planted_at: '', tags: '', notes: '',
+    species_id: '', planted_at: '', notes: '',
 }
 const EMPTY_BATCH: BatchFormValues = {
     bed_code: 'C02', lines: '1', quantity: '10', spacing: '0,33', line_gap: '0,4',
     lateral: '0', along: '0,5',
-    name: '', scientific_name: '', category_id: '', planted_at: '', tags: '', notes: '',
+    species_id: '', planted_at: '', notes: '', mode: 'auto',
 }
 
 const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
@@ -51,7 +54,7 @@ const stop = {
 const tbtn = 'min-h-11 shrink-0 whitespace-nowrap rounded-xl border border-line bg-ivory px-3.5 text-sm font-semibold text-ink shadow-sm hover:border-forest'
 
 export function MapView({
-    config, canEdit, canManageMap, plants, batches, categories, tasks, access, userId, focusId, placeId,
+    config, canEdit, canManageMap, plants, batches, categories, species, tasks, access, userId, focusId, placeId,
 }: Props) {
     const router = useRouter()
 
@@ -72,12 +75,13 @@ export function MapView({
         const t = access.manage && placeId ? tasks.find((x) => x.id === placeId) : undefined
         if (!t) return null
         return t.pin
-            ? { taskId: t.id, bed_code: t.pin.bed_code, lateral: fmtNum(t.pin.lateral_m), along: fmtNum(t.pin.along_m) }
-            : { taskId: t.id, bed_code: '', lateral: '', along: '' }
+            ? { taskId: t.id, x: fmtNum(t.pin.x_m), y: fmtNum(t.pin.y_m) }
+            : { taskId: t.id, x: '', y: '' }
     })
     const [form, setForm] = useState<PlantFormValues | null>(null)
     const [bform, setBform] = useState<BatchFormValues | null>(null)
     const [catsOpen, setCatsOpen] = useState(false)
+    const [speciesOpen, setSpeciesOpen] = useState(false)
     const [removeMode, setRemoveMode] = useState(false)
     const [filtersOpen, setFiltersOpen] = useState(false)
     const [terrainOpen, setTerrainOpen] = useState(false)
@@ -102,16 +106,16 @@ export function MapView({
     // Pines: solo de tareas no terminadas que tienen ubicación
     const pins: PinMark[] = useMemo(
         () => tasks.filter((t) => t.pin).map((t) => ({
-            taskId: t.id, bed_code: t.pin!.bed_code, lateral_m: t.pin!.lateral_m, along_m: t.pin!.along_m,
+            taskId: t.id, x_m: t.pin!.x_m, y_m: t.pin!.y_m,
             color: STATUS_META[t.status].dot, star: t.is_priority,
         })),
         [tasks]
     )
 
     const closePanels = () => {
-        setForm(null); setBform(null); setPinForm(null); setCatsOpen(false); setRemoveMode(false); setTerrainOpen(false)
+        setForm(null); setBform(null); setPinForm(null); setCatsOpen(false); setSpeciesOpen(false); setRemoveMode(false); setTerrainOpen(false)
     }
-    const select = (s: Sel | null) => { setSelected(s); setRemoveMode(false); if (s) setCatsOpen(false) }
+    const select = (s: Sel | null) => { setSelected(s); setRemoveMode(false); if (s) { setCatsOpen(false); setSpeciesOpen(false) } }
 
     const startNewPlant = () => { closePanels(); setSelected(null); setForm(EMPTY_PLANT) }
     const startNewBatch = () => { closePanels(); setSelected(null); setBform(EMPTY_BATCH) }
@@ -120,9 +124,7 @@ export function MapView({
         setForm({
             id: p.id, bed_code: p.bed_code,
             lateral: fmtNum(p.lateral_m), along: fmtNum(p.along_m),
-            common_name: p.common_name, scientific_name: p.scientific_name ?? '',
-            category_id: p.category_id ?? '', planted_at: p.planted_at ?? '',
-            tags: p.tags.join(', '), notes: p.notes ?? '',
+            species_id: p.species_id, planted_at: p.planted_at ?? '', notes: p.notes ?? '',
         })
     }
     const startEditBatch = (b: Batch) => {
@@ -131,19 +133,14 @@ export function MapView({
             id: b.id, bed_code: b.bed_code, lines: String(b.lines),
             quantity: String(b.quantity), spacing: fmtNum(b.spacing_m), line_gap: fmtNum(b.line_gap_m),
             lateral: fmtNum(b.lateral_m), along: fmtNum(b.along_start_m),
-            name: b.name, scientific_name: b.scientific_name ?? '',
-            category_id: b.category_id ?? '', planted_at: b.planted_at ?? '',
-            tags: b.tags.join(', '), notes: b.notes ?? '',
+            species_id: b.species_id, planted_at: b.planted_at ?? '', notes: b.notes ?? '', mode: 'lote',
         })
     }
     const startMovePin = (t: Task) => {
         if (!t.pin) return
         closePanels()
         setSelected(null)
-        setPinForm({
-            taskId: t.id, bed_code: t.pin.bed_code,
-            lateral: fmtNum(t.pin.lateral_m), along: fmtNum(t.pin.along_m),
-        })
+        setPinForm({ taskId: t.id, x: fmtNum(t.pin.x_m), y: fmtNum(t.pin.y_m) })
     }
 
     // Al terminar de ubicar, se limpia el ?ubicar= de la URL para que un refresh no lo reabra
@@ -168,7 +165,7 @@ export function MapView({
 
     // Vista previa provisional (planta, lote o pin) a partir del formulario abierto
     const preview = useMemo(() => {
-        const colorOf = (id: string) => categories.find((c) => c.id === id)?.color ?? 'var(--muted)'
+        const colorOf = (id: string) => species.find((sp) => sp.id === id)?.color ?? 'var(--muted)'
         if (form) {
             const bed = bedMap.get(form.bed_code)
             const lat = toNum(form.lateral)
@@ -177,7 +174,7 @@ export function MapView({
             return {
                 draft: { bedCode: form.bed_code, lateral: lat, along: al } as Draft,
                 points: [bedPointToTerrain(bed, lat, al)],
-                r: plantRadius() * 1.6, color: colorOf(form.category_id), isPin: false,
+                r: plantRadius() * 1.6, color: colorOf(form.species_id),
             }
         }
         if (bform) {
@@ -194,41 +191,46 @@ export function MapView({
                 .map((sl) => bedPointToTerrain(bed, sl.lateral, sl.along))
             return {
                 draft: { bedCode: bform.bed_code, lateral: lat, along: al } as Draft,
-                points: pts, r: plantRadius(s) * 1.2, color: colorOf(bform.category_id), isPin: false,
-            }
-        }
-        if (pinForm) {
-            const bed = bedMap.get(pinForm.bed_code)
-            const lat = toNum(pinForm.lateral)
-            const al = toNum(pinForm.along)
-            if (!bed || !Number.isFinite(lat) || !Number.isFinite(al)) return null
-            return {
-                draft: { bedCode: pinForm.bed_code, lateral: lat, along: al } as Draft,
-                points: [] as { x: number; y: number }[],
-                r: plantRadius(), color: 'var(--status-in-review)', isPin: true,
+                points: pts, r: plantRadius(s) * 1.2, color: colorOf(bform.species_id),
             }
         }
         return null
-    }, [form, bform, pinForm, bedMap, categories])
+    }, [form, bform, bedMap, species])
+
+    // Pin provisional de la tarea: metros desde la puerta
+    const pinDraft = useMemo(() => {
+        if (!pinForm) return null
+        const x = toNum(pinForm.x)
+        const y = toNum(pinForm.y)
+        return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null
+    }, [pinForm])
 
     // Filtros por categoría y etiqueta: lo que no coincide se atenúa
-    const allTags = useMemo(
-        () => [...new Set([...plants.flatMap((p) => p.tags), ...batches.flatMap((b) => b.tags)])].sort(),
-        [plants, batches]
-    )
+    const allTags = useMemo(() => allTagsOf(species), [species])
+    const speciesById = useMemo(() => new Map(species.map((sp) => [sp.id, sp])), [species])
     const filtering = filterCats.length > 0 || filterTags.length > 0
     const dimmed = useMemo(() => {
         const s = new Set<string>()
         if (!filtering) return s
-        const matches = (cat: string | null, tags: string[]) =>
-            (filterCats.length === 0 || filterCats.includes(cat ?? '')) &&
-            (filterTags.length === 0 || tags.some((t) => filterTags.includes(t)))
-        plants.forEach((p) => { if (!matches(p.category_id, p.tags)) s.add(p.id) })
-        batches.forEach((b) => { if (!matches(b.category_id, b.tags)) s.add(b.id) })
+        const matches = (speciesId: string) => {
+            const sp = speciesById.get(speciesId)
+            return (filterCats.length === 0 || filterCats.includes(sp?.category_id ?? '')) &&
+                (filterTags.length === 0 || (sp?.tags ?? []).some((t) => filterTags.includes(t)))
+        }
+        plants.forEach((p) => { if (!matches(p.species_id)) s.add(p.id) })
+        batches.forEach((b) => { if (!matches(b.species_id)) s.add(b.id) })
         return s
-    }, [filtering, filterCats, filterTags, plants, batches])
+    }, [filtering, filterCats, filterTags, plants, batches, speciesById])
 
-    const panelOpen = !!form || !!bform || !!pinForm || catsOpen
+    // Cuántas plantas tiene cada especie (para el catálogo)
+    const counts = useMemo(() => {
+        const c: Record<string, number> = {}
+        plants.forEach((p) => { c[p.species_id] = (c[p.species_id] ?? 0) + 1 })
+        batches.forEach((b) => { c[b.species_id] = (c[b.species_id] ?? 0) + b.quantity * b.lines - b.removed_slots.length })
+        return c
+    }, [plants, batches])
+
+    const panelOpen = !!form || !!bform || !!pinForm || catsOpen || speciesOpen
     const placingTask = pinForm ? tasks.find((t) => t.id === pinForm.taskId) : undefined
 
     return (
@@ -237,16 +239,18 @@ export function MapView({
             plants={plants}
             batches={optBatches}
             pins={pins}
-            categories={categories}
+            species={species}
             selected={panelOpen ? null : selected}
             onSelect={select}
             dimmed={dimmed}
-            placing={!!form || !!bform || !!pinForm}
+            placing={!!form || !!bform}
+            placingPin={!!pinForm}
+            pinDraft={pinDraft}
+            onPinMove={(x, y) => setPinForm((f) => (f ? { ...f, x: fmtNum(x), y: fmtNum(y) } : f))}
             draft={preview?.draft ?? null}
             draftPoints={preview?.points ?? []}
             draftR={preview?.r ?? plantRadius()}
             draftColor={preview?.color ?? 'var(--muted)'}
-            draftIsPin={preview?.isPin ?? false}
             hiddenId={form?.id ?? bform?.id ?? null}
             hiddenPinId={pinForm?.taskId ?? null}
             focusTaskId={focusId ?? placeId}
@@ -256,7 +260,6 @@ export function MapView({
                 const patch = { bed_code: d.bedCode, lateral: fmtNum(d.lateral), along: fmtNum(d.along) }
                 if (form) setForm({ ...form, ...patch })
                 else if (bform) setBform({ ...bform, ...patch })
-                else if (pinForm) setPinForm({ ...pinForm, ...patch })
             }}
         >
             {canEdit && terrainOpen && (
@@ -273,8 +276,9 @@ export function MapView({
                 {canManageMap && (
                     <>
                         <button onClick={startNewPlant} className={tbtn}>＋ Planta</button>
-                        <button onClick={startNewBatch} className={tbtn}>＋ Lote</button>
-                        <button onClick={() => { closePanels(); setSelected(null); setCatsOpen(true) }} className={tbtn}>🎨 Categorías</button>
+                        <button onClick={startNewBatch} className={tbtn}>＋ Línea / lote</button>
+                        <button onClick={() => { closePanels(); setSelected(null); setSpeciesOpen(true) }} className={tbtn}>🌿 Especies</button>
+                        <button onClick={() => { closePanels(); setSelected(null); setCatsOpen(true) }} className={tbtn}>🗂 Categorías</button>
                     </>
                 )}
                 {canEdit && (
@@ -297,7 +301,6 @@ export function MapView({
                             {categories.map((c) => (
                                 <button key={c.id} onClick={() => setFilterCats(toggle(filterCats, c.id))}
                                     className={`flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-ivory px-3 text-sm font-medium ${filterCats.includes(c.id) ? 'ring-2 ring-river' : ''}`}>
-                                    <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
                                     {c.name}
                                 </button>
                             ))}
@@ -329,22 +332,26 @@ export function MapView({
             {form ? (
                 <PlantForm values={form} onChange={setForm} onClose={() => setForm(null)}
                     onSaved={(id) => { setForm(null); setSelected({ kind: 'plant', id }) }}
-                    beds={layout.beds} categories={categories} />
+                    beds={layout.beds} categories={categories} species={species} allTags={allTags} />
             ) : bform ? (
                 <BatchForm values={bform} onChange={setBform} onClose={() => setBform(null)}
-                    onSaved={(id) => { setBform(null); setSelected({ kind: 'batch', id }) }}
-                    beds={layout.beds} categories={categories} />
+                    onSaved={(id) => { setBform(null); if (id) setSelected({ kind: 'batch', id }) }}
+                    beds={layout.beds} categories={categories} species={species} allTags={allTags} />
             ) : pinForm ? (
                 <PinPlacePanel title={placingTask?.title ?? 'Tarea'} values={pinForm}
                     onClose={finishPlacing}
                     onSaved={(id) => { finishPlacing(); setSelected({ kind: 'pin', id }) }} />
+            ) : speciesOpen ? (
+                <SpeciesPanel species={species} categories={categories} counts={counts} onClose={() => setSpeciesOpen(false)} />
             ) : catsOpen ? (
                 <CategoriesPanel categories={categories} onClose={() => setCatsOpen(false)} />
             ) : selPlant ? (
-                <PlantDetail plant={selPlant} category={categories.find((c) => c.id === selPlant.category_id)}
+                <PlantDetail plant={selPlant} species={speciesById.get(selPlant.species_id)}
+                    category={categories.find((c) => c.id === speciesById.get(selPlant.species_id)?.category_id)}
                     canManage={canManageMap} onEdit={() => startEditPlant(selPlant)} onClose={() => select(null)} />
             ) : selBatch ? (
-                <BatchDetail batch={selBatch} category={categories.find((c) => c.id === selBatch.category_id)}
+                <BatchDetail batch={selBatch} species={speciesById.get(selBatch.species_id)}
+                    category={categories.find((c) => c.id === speciesById.get(selBatch.species_id)?.category_id)}
                     canManage={canManageMap} removeMode={removeMode}
                     onToggleRemove={() => setRemoveMode((m) => !m)}
                     onEdit={() => startEditBatch(selBatch)} onClose={() => select(null)} />

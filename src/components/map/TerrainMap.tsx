@@ -1,15 +1,16 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Batch, Plant, PlantCategory, Sel, TerrainConfig } from '@/types/map'
+import type { Batch, Plant, Sel, Species, TerrainConfig } from '@/types/map'
+import { BED_TYPES, BED_TYPE_BY_CODE } from '@/config/beds'
 import {
     batchBounds, batchSlots, bedLimits, bedPointToTerrain, computeLayout, findBedAt,
-    plantRadius, terrainPointToBed, type BedRect,
+    pinToTerrain, plantRadius, terrainPointToBed, terrainToPin, type BedRect,
 } from '@/lib/map/layout'
 
 type View = { k: number; tx: number; ty: number } // k = píxeles por metro
 export interface Draft { bedCode: string; lateral: number; along: number }
 export interface PinMark {
-    taskId: string; bed_code: string; lateral_m: number; along_m: number
+    taskId: string; x_m: number; y_m: number   // metros desde el centro de la puerta
     color: string; star: boolean
 }
 
@@ -18,7 +19,7 @@ interface Props {
     plants: Plant[]
     batches: Batch[]
     pins: PinMark[]
-    categories: PlantCategory[]
+    species: Species[]
     selected: Sel | null
     onSelect: (s: Sel | null) => void
     dimmed: Set<string>                 // ids atenuados por los filtros
@@ -27,7 +28,9 @@ interface Props {
     draftPoints: { x: number; y: number }[]
     draftR: number
     draftColor: string
-    draftIsPin: boolean                 // el marcador provisional es un pin de tarea
+    placingPin: boolean                 // modo "ubicar pin": los clics ubican el pin en cualquier punto
+    pinDraft: { x: number; y: number } | null   // pin provisional (metros desde la puerta)
+    onPinMove: (x: number, y: number) => void
     hiddenId: string | null             // planta o lote en edición
     hiddenPinId: string | null          // pin que se está moviendo
     focusTaskId: string | null          // pin sobre el que se centra al abrir
@@ -72,22 +75,21 @@ function PinShape({ color, star, selected, dashed }: {
 }
 
 export function TerrainMap({
-    config, plants, batches, pins, categories, selected, onSelect, dimmed,
-    placing, draft, draftPoints, draftR, draftColor, draftIsPin, hiddenId, hiddenPinId,
+    config, plants, batches, pins, species, selected, onSelect, dimmed,
+    placing, draft, draftPoints, draftR, draftColor, placingPin, pinDraft, onPinMove, hiddenId, hiddenPinId,
     focusTaskId, removeMode, onToggleSlot, onDraftMove, children,
 }: Props) {
     const layout = useMemo(() => computeLayout(config), [config])
     const bedByCode = useMemo(() => new Map(layout.beds.map((b) => [b.code, b])), [layout])
-    const catColor = useMemo(() => new Map(categories.map((c) => [c.id, c.color])), [categories])
+    const speciesColor = useMemo(() => new Map(species.map((sp) => [sp.id, sp.color])), [species])
     const removedSets = useMemo(() => new Map(batches.map((b) => [b.id, new Set(b.removed_slots)])), [batches])
 
     // Punto del pin sobre el que se centra el mapa al abrir (?tarea=)
     const focusPt = useMemo(() => {
         if (!focusTaskId) return null
         const p = pins.find((x) => x.taskId === focusTaskId)
-        const bed = p ? bedByCode.get(p.bed_code) : undefined
-        return p && bed ? bedPointToTerrain(bed, p.lateral_m, p.along_m) : null
-    }, [focusTaskId, pins, bedByCode])
+        return p ? pinToTerrain(layout, p.x_m, p.y_m) : null
+    }, [focusTaskId, pins, layout])
 
     const wrapRef = useRef<HTMLDivElement>(null)
     const [view, setView] = useState<View | null>(null)
@@ -166,6 +168,12 @@ export function TerrainMap({
     const placeAt = (clientX: number, clientY: number) => {
         const p = toTerrain(clientX, clientY)
         if (!p) return
+        if (placingPin) {
+            // Pin libre: cualquier punto del mapa, también fuera del cerco
+            const pin = terrainToPin(layout, p.x, p.y)
+            onPinMove(round2(clamp(pin.x, -500, 500)), round2(clamp(pin.y, -500, 500)))
+            return
+        }
         const bed = findBedAt(layout.beds, p.x, p.y)
         if (!bed) return
         const raw = terrainPointToBed(bed, p.x, p.y)
@@ -209,6 +217,7 @@ export function TerrainMap({
     const { fence, door } = layout
     const draftBed = draft ? bedByCode.get(draft.bedCode) : undefined
     const anchor = draft && draftBed ? bedPointToTerrain(draftBed, draft.lateral, draft.along) : null
+    const pinAnchor = pinDraft ? pinToTerrain(layout, pinDraft.x, pinDraft.y) : null
 
     // Radio mínimo en pantalla (2 px) para que los puntos no desaparezcan al alejar el zoom
     const rr = (r: number) => Math.max(r, view ? 2 / view.k : 0.05)
@@ -217,7 +226,7 @@ export function TerrainMap({
     const handle = (e: React.MouseEvent, action: () => void) => {
         e.stopPropagation()
         if (moved.current) return
-        if (placing) placeAt(e.clientX, e.clientY)
+        if (placing || placingPin) placeAt(e.clientX, e.clientY)
         else action()
     }
 
@@ -232,8 +241,9 @@ export function TerrainMap({
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
-                onClick={() => {
+                onClick={(e) => {
                     if (moved.current) return
+                    if (placingPin) { placeAt(e.clientX, e.clientY); return }
                     setSelectedBedCode(null)
                     onSelect(null)
                 }}
@@ -263,7 +273,7 @@ export function TerrainMap({
                             ))}
                             {layout.beds.map((b) => (
                                 <rect key={`f-${b.code}`} x={b.x} y={b.y} width={b.w} height={b.h}
-                                    fill={config.bed_color} className={placing ? 'cursor-crosshair' : 'cursor-pointer'}
+                                    fill={config.bed_color} className={placing || placingPin ? 'cursor-crosshair' : 'cursor-pointer'}
                                     onClick={(e) => handle(e, () => setSelectedBedCode(b.code))} />
                             ))}
 
@@ -290,7 +300,7 @@ export function TerrainMap({
                                 if (!bed) return null
                                 const r = rr(plantRadius(b.spacing_m))
                                 const removed = removedSets.get(b.id) ?? new Set<number>()
-                                const color = (b.category_id && catColor.get(b.category_id)) || 'var(--muted)'
+                                const color = speciesColor.get(b.species_id) || 'var(--muted)'
                                 const isSel = selected?.kind === 'batch' && selected.id === b.id
                                 const editing = removeMode && isSel
                                 // Más grandes mientras se selecciona o se quitan plantas (sin pisarse entre sí)
@@ -352,7 +362,7 @@ export function TerrainMap({
                                     <g key={p.id} className="cursor-pointer" opacity={dimmed.has(p.id) ? 0.15 : 1}
                                         onClick={(e) => handle(e, () => onSelect({ kind: 'plant', id: p.id }))}>
                                         <circle cx={pt.x} cy={pt.y} r={Math.max(rd * 1.6, 5 / view.k)} fill="transparent" />
-                                        <circle cx={pt.x} cy={pt.y} r={rd} fill={(p.category_id && catColor.get(p.category_id)) || 'var(--muted)'}
+                                        <circle cx={pt.x} cy={pt.y} r={rd} fill={speciesColor.get(p.species_id) || 'var(--muted)'}
                                             stroke="var(--ivory)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                                         {isSel && (
                                             <circle cx={pt.x} cy={pt.y} r={rd * 1.9} fill="none" stroke="var(--select)" strokeWidth={2.5}
@@ -364,9 +374,7 @@ export function TerrainMap({
 
                             {/* Pines de tareas (tamaño constante en pantalla) */}
                             {pins.filter((p) => p.taskId !== hiddenPinId).map((p) => {
-                                const bed = bedByCode.get(p.bed_code)
-                                if (!bed) return null
-                                const pt = bedPointToTerrain(bed, p.lateral_m, p.along_m)
+                                const pt = pinToTerrain(layout, p.x_m, p.y_m)
                                 const isSel = selected?.kind === 'pin' && selected.id === p.taskId
                                 return (
                                     <g key={p.taskId} className="cursor-pointer"
@@ -384,7 +392,7 @@ export function TerrainMap({
                                     stroke="var(--ink)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                             ))}
 
-                            {/* Marcador arrastrable (anillo para plantas y lotes, pin para tareas) */}
+                            {/* Marcador arrastrable de plantas y lotes: un anillo */}
                             {anchor && (
                                 <g className="cursor-move"
                                     onPointerDown={(e) => {
@@ -393,18 +401,24 @@ export function TerrainMap({
                                         moved.current = false
                                         wrapRef.current?.setPointerCapture(e.pointerId)
                                     }}>
-                                    {draftIsPin ? (
-                                        <g transform={`translate(${anchor.x} ${anchor.y}) scale(${1 / view.k})`}>
-                                            <circle cy={-20} r={28} fill="transparent" />
-                                            <PinShape color={draftColor} dashed />
-                                        </g>
-                                    ) : (
-                                        <>
-                                            <circle cx={anchor.x} cy={anchor.y} r={Math.max(0.5, 10 / view.k)} fill="transparent" />
-                                            <circle cx={anchor.x} cy={anchor.y} r={Math.max(draftR, 3 / view.k) * 2} fill="none" stroke="var(--ink)"
-                                                strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-                                        </>
-                                    )}
+                                    <circle cx={anchor.x} cy={anchor.y} r={Math.max(0.5, 10 / view.k)} fill="transparent" />
+                                    <circle cx={anchor.x} cy={anchor.y} r={Math.max(draftR, 3 / view.k) * 2} fill="none" stroke="var(--ink)"
+                                        strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                                </g>
+                            )}
+
+                            {/* Pin provisional de una tarea (arrastrable, en cualquier punto) */}
+                            {pinAnchor && (
+                                <g className="cursor-move"
+                                    transform={`translate(${pinAnchor.x} ${pinAnchor.y}) scale(${1 / view.k})`}
+                                    onPointerDown={(e) => {
+                                        e.stopPropagation()
+                                        markerDrag.current = true
+                                        moved.current = false
+                                        wrapRef.current?.setPointerCapture(e.pointerId)
+                                    }}>
+                                    <circle cy={-20} r={28} fill="transparent" />
+                                    <PinShape color="var(--status-in-review)" dashed />
                                 </g>
                             )}
                         </g>
@@ -443,6 +457,11 @@ export function TerrainMap({
                             <div className="text-stone-600">
                                 {fmt(selectedBed.w)} × {fmt(selectedBed.h)} m · {fmt(selectedBed.w * selectedBed.h)} m²
                             </div>
+                            {BED_TYPE_BY_CODE[selectedBed.code] && (
+                                <div className="mt-0.5 text-xs font-semibold text-bark">
+                                    Tipo: {BED_TYPES[BED_TYPE_BY_CODE[selectedBed.code]].label}
+                                </div>
+                            )}
                         </>
                     ) : (
                         <span className="text-stone-600">Tocá un cantero para ver sus medidas.</span>

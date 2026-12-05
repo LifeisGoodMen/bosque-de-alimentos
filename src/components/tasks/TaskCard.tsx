@@ -57,7 +57,7 @@ export function TaskCard({
                                 {today && task.status !== 'completed' && ` (${daysLeft(task.end_date_max, today)} d)`}
                             </span>
                         )}
-                        {task.pin && <span className="text-stone-500">📍 {task.pin.bed_code}</span>}
+                        {task.pin && <span className="text-stone-500">📍 En el mapa</span>}
                     </div>
                 </button>
 

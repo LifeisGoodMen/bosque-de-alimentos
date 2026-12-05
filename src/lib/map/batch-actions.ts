@@ -3,34 +3,27 @@ import { revalidatePath } from 'next/cache'
 import { canManageMap, getCurrentProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { getTerrainConfig } from '@/lib/map/queries'
-import { batchFitError, computeLayout } from '@/lib/map/layout'
+import { batchFitError, batchSlots, computeLayout } from '@/lib/map/layout'
 import type { ActionResult } from '@/lib/map/plant-actions'
 import type { BatchInput } from '@/types/map'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const NO_PERM = 'No tenés permiso para gestionar el mapa'
+const MAX_LINE_PLANTS = 300   // tope de árboles individuales por carga
 const round2 = (n: number) => Math.round(n * 100) / 100
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 
-export async function saveBatch(input: BatchInput): Promise<ActionResult> {
-    if (!(await canManageMap())) return { error: NO_PERM }
-    const me = await getCurrentProfile()
-
-    const name = input.name.trim()
-    if (!name || name.length > 120) return { error: 'El nombre es obligatorio (máx. 120 caracteres)' }
-    const sci = input.scientific_name.trim()
-    if (sci.length > 120) return { error: 'El nombre científico es demasiado largo' }
+/** Validaciones comunes a "lote" y "línea de árboles individuales". */
+async function validate(input: BatchInput) {
+    if (!UUID_RE.test(input.species_id)) return { error: 'Elegí una especie' }
     const notes = input.notes.trim()
-    if (notes.length > 2000) return { error: 'Las notas son demasiado largas (máx. 2000)' }
+    if (notes.length > 500) return { error: 'La nota es demasiado larga (máx. 500)' }
 
     let planted: string | null = null
     if (input.planted_at) {
         if (!DATE_RE.test(input.planted_at)) return { error: 'Fecha inválida' }
         planted = input.planted_at
-    }
-    const tags = [...new Set(input.tags.map((t) => t.trim()).filter(Boolean))]
-    if (tags.length > 10 || tags.some((t) => t.length > 30)) {
-        return { error: 'Hasta 10 etiquetas de 30 caracteres como máximo' }
     }
 
     const lines = input.lines === 2 ? 2 : 1
@@ -64,22 +57,25 @@ export async function saveBatch(input: BatchInput): Promise<ActionResult> {
     const { data: bedRow, error: bedErr } = await supabase.from('beds').select('id').eq('code', input.bed_code).single()
     if (bedErr || !bedRow) return { error: 'No se encontró el cantero en la base' }
 
+    return { geom, planted, notes, bedId: bedRow.id as string, supabase }
+}
+
+export async function saveBatch(input: BatchInput): Promise<ActionResult> {
+    if (!(await canManageMap())) return { error: NO_PERM }
+    const v = await validate(input)
+    if ('error' in v) return { error: v.error }
+    const me = await getCurrentProfile()
+    const { geom, planted, notes, bedId, supabase } = v
+
     const row = {
-        bed_id: bedRow.id,
-        category_id: input.category_id || null,
-        name,
-        scientific_name: sci || null,
-        planted_at: planted,
-        tags,
-        notes: notes || null,
-        ...geom,
+        bed_id: bedId, species_id: input.species_id, planted_at: planted, notes: notes || null, ...geom,
     }
 
     if (input.id) {
         // Se descartan las plantas quitadas que ya no existen (si bajó la cantidad o las líneas)
         const { data: cur } = await supabase.from('plant_batches').select('removed_slots').eq('id', input.id).single()
         const removed = ((cur?.removed_slots ?? []) as number[]).filter(
-            (s) => Math.floor(s / 1000) < lines && s % 1000 < q
+            (s) => Math.floor(s / 1000) < geom.lines && s % 1000 < geom.quantity
         )
         const { data, error } = await supabase
             .from('plant_batches').update({ ...row, removed_slots: removed }).eq('id', input.id).select('id')
@@ -94,6 +90,37 @@ export async function saveBatch(input: BatchInput): Promise<ActionResult> {
     if (error || !data) return { error: error?.message ?? 'No se pudo guardar' }
     revalidatePath('/mapa')
     return { ok: true, id: data.id }
+}
+
+/**
+ * "Cargar línea": crea N plantas individuales de una vez (una por posición),
+ * todas con la misma especie y fecha. Después cada una se selecciona y edita sola.
+ */
+export async function createPlantLine(input: BatchInput): Promise<ActionResult> {
+    if (!(await canManageMap())) return { error: NO_PERM }
+    const v = await validate(input)
+    if ('error' in v) return { error: v.error }
+    const me = await getCurrentProfile()
+    const { geom, planted, notes, bedId, supabase } = v
+
+    const slots = batchSlots(geom)
+    if (slots.length > MAX_LINE_PLANTS) {
+        return { error: `Se pueden cargar hasta ${MAX_LINE_PLANTS} plantas de una vez` }
+    }
+
+    const rows = slots.map((s) => ({
+        bed_id: bedId,
+        species_id: input.species_id,
+        planted_at: planted,
+        notes: notes || null,
+        lateral_m: round3(s.lateral),
+        along_m: round3(s.along),
+        created_by: me?.id,
+    }))
+    const { error } = await supabase.from('plants').insert(rows)
+    if (error) return { error: error.message }
+    revalidatePath('/mapa')
+    return { ok: true }
 }
 
 /** Reemplaza la lista de plantas quitadas (muertas) de un lote. */

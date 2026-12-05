@@ -6,14 +6,14 @@ interface Row {
     start_date_min: string | null; end_date_max: string | null
     alert_days: number; is_priority: boolean; status: TaskStatus
     submitted_at: string | null; submitted_by: string | null; approved_at: string | null; created_at: string
-    map_pins: { id: string; lateral_m: number; along_m: number; beds: { code: string } | null } | null
+    map_pins: { id: string; x_m: number; y_m: number } | null
 }
 
 export async function getTasks(): Promise<Task[]> {
     const supabase = await createClient()
     const { data, error } = await supabase
         .from('tasks')
-        .select('*, map_pins(id, lateral_m, along_m, beds(code))')
+        .select('*, map_pins(id, x_m, y_m)')
         .order('created_at', { ascending: false })
     if (error) throw new Error(error.message)
 
@@ -31,13 +31,8 @@ export async function getTasks(): Promise<Task[]> {
         submitted_by: r.submitted_by,
         approved_at: r.approved_at,
         created_at: r.created_at,
-        pin: r.map_pins && r.map_pins.beds
-            ? {
-                id: r.map_pins.id,
-                bed_code: r.map_pins.beds.code,
-                lateral_m: Number(r.map_pins.lateral_m),
-                along_m: Number(r.map_pins.along_m),
-            }
+        pin: r.map_pins
+            ? { id: r.map_pins.id, x_m: Number(r.map_pins.x_m), y_m: Number(r.map_pins.y_m) }
             : null,
     }))
 }

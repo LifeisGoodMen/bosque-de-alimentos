@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
-import { TERRAIN_NUMERIC_KEYS, type Batch, type Plant, type PlantCategory, type TerrainConfig } from '@/types/map'
+import {
+    TERRAIN_NUMERIC_KEYS, type Batch, type Plant, type PlantCategory, type Species, type TerrainConfig,
+} from '@/types/map'
 
 export async function getTerrainConfig(): Promise<TerrainConfig> {
     const supabase = await createClient()
@@ -13,9 +15,17 @@ export async function getTerrainConfig(): Promise<TerrainConfig> {
 export async function getCategories(): Promise<PlantCategory[]> {
     const supabase = await createClient()
     const { data, error } = await supabase
-        .from('plant_categories').select('*').order('sort_order').order('name')
+        .from('plant_categories').select('id, name, sort_order').order('sort_order').order('name')
     if (error) throw new Error(error.message)
     return (data ?? []) as PlantCategory[]
+}
+
+export async function getSpecies(): Promise<Species[]> {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+        .from('species').select('id, name, scientific_name, category_id, color, tags, notes').order('name')
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as Species[]).map((s) => ({ ...s, tags: s.tags ?? [] }))
 }
 
 type PlantRow = Omit<Plant, 'bed_code'> & { beds: { code: string } | null }
@@ -27,11 +37,8 @@ export async function getPlants(): Promise<Plant[]> {
     return ((data ?? []) as unknown as PlantRow[]).map((r) => ({
         id: r.id,
         bed_code: r.beds?.code ?? '',
-        category_id: r.category_id,
-        common_name: r.common_name,
-        scientific_name: r.scientific_name,
+        species_id: r.species_id,
         planted_at: r.planted_at,
-        tags: r.tags ?? [],
         notes: r.notes,
         lateral_m: Number(r.lateral_m),
         along_m: Number(r.along_m),
@@ -48,11 +55,8 @@ export async function getBatches(): Promise<Batch[]> {
     return ((data ?? []) as unknown as BatchRow[]).map((r) => ({
         id: r.id,
         bed_code: r.beds?.code ?? '',
-        category_id: r.category_id,
-        name: r.name,
-        scientific_name: r.scientific_name,
+        species_id: r.species_id,
         planted_at: r.planted_at,
-        tags: r.tags ?? [],
         notes: r.notes,
         lines: Number(r.lines),
         quantity: Number(r.quantity),
