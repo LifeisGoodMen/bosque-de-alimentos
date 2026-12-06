@@ -1,10 +1,10 @@
 'use client'
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import type { Task, TaskAccess } from '@/types/tasks'
-import { todayLocal } from '@/lib/tasks/status'
 import { changeStatus, deleteTask, setPriority } from '@/lib/tasks/actions'
 import { TaskCard } from './TaskCard'
 import { TaskForm } from './TaskForm'
+import { useClientToday } from '@/lib/tasks/status'
 
 type Tab = 'not_started' | 'in_progress' | 'in_review' | 'completed' | 'priority'
 
@@ -23,12 +23,14 @@ export function TasksView({ tasks, access, userId, focusId }: Props) {
     // Si viene desde el mapa, se abre la pestaña de esa tarea
     const [tab, setTab] = useState<Tab>(() => tasks.find((t) => t.id === focusId)?.status ?? 'not_started')
     const [editing, setEditing] = useState<Task | 'new' | null>(null)
-    const [today, setToday] = useState('')
+    // const [today, setToday] = useState('')
     const [err, setErr] = useState<string | null>(null)
     const [pending, start] = useTransition()
 
     // La fecha se calcula en el navegador (zona horaria del usuario), no en el servidor
-    useEffect(() => { setToday(todayLocal()) }, [])
+    //useEffect(() => { setToday(todayLocal()) }, [])
+
+    const today = useClientToday();
 
     const tabs: { key: Tab; label: string; list: Task[] }[] = useMemo(() => {
         const open = (s: Task['status']) => tasks.filter((t) => t.status === s).sort(byDeadline)

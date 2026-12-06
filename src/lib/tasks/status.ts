@@ -1,4 +1,5 @@
 import type { Task, TaskStatus } from '@/types/tasks'
+import { useSyncExternalStore } from 'react';
 
 export const STATUS_META: Record<TaskStatus, { label: string; badge: string; dot: string }> = {
     not_started: { label: 'Sin iniciar', badge: 'bg-stone-100 text-stone-700', dot: 'var(--status-not-started)' },
@@ -8,6 +9,17 @@ export const STATUS_META: Record<TaskStatus, { label: string; badge: string; dot
 }
 
 export type DateAlert = { level: 'overdue' | 'soon'; text: string } | null
+
+
+const emptySubscribe = () => () => { };
+
+export function useClientToday() {
+    return useSyncExternalStore(
+        emptySubscribe,
+        () => todayLocal(),
+        () => ''
+    );
+}
 
 const DAY = 86_400_000
 const asUTC = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))

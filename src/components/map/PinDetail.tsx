@@ -1,12 +1,12 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { changeStatus, removeTaskPin } from '@/lib/tasks/actions'
-import { STATUS_META, dateAlert, todayLocal } from '@/lib/tasks/status'
 import { fmtDate } from '@/lib/map/format'
 import { StatusActions } from '@/components/tasks/StatusActions'
 import type { Task } from '@/types/tasks'
 import { Panel } from './Panel'
+import { STATUS_META, dateAlert, useClientToday } from '@/lib/tasks/status'
 
 interface Props {
     task: Task
@@ -20,8 +20,7 @@ interface Props {
 export function PinDetail({ task, canManage, canExecute, userId, onMove, onClose }: Props) {
     const [pending, start] = useTransition()
     const [error, setError] = useState<string | null>(null)
-    const [today, setToday] = useState('')
-    useEffect(() => { setToday(todayLocal()) }, [])
+    const today = useClientToday();
 
     const meta = STATUS_META[task.status]
     const alert = today ? dateAlert(task, today) : null
