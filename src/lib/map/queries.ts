@@ -3,12 +3,21 @@ import {
     TERRAIN_NUMERIC_KEYS, type Batch, type Plant, type PlantCategory, type Species, type TerrainConfig,
 } from '@/types/map'
 
+// Valores de reserva: si la base todavía no tiene las columnas de la U, el mapa no se rompe
+const TERRAIN_FALLBACK: Partial<Record<(typeof TERRAIN_NUMERIC_KEYS)[number], number>> = {
+    u_bed_width_m: 1.8,
+    u_path_width_m: 1.2,
+}
+
 export async function getTerrainConfig(): Promise<TerrainConfig> {
     const supabase = await createClient()
     const { data, error } = await supabase.from('terrain_config').select('*').eq('id', 1).single()
     if (error || !data) throw new Error(error?.message ?? 'No se encontró terrain_config')
     const cfg = { ...data } as Record<string, unknown>
-    for (const k of TERRAIN_NUMERIC_KEYS) cfg[k] = Number(cfg[k])
+    for (const k of TERRAIN_NUMERIC_KEYS) {
+        const n = Number(cfg[k])
+        cfg[k] = Number.isFinite(n) ? n : (TERRAIN_FALLBACK[k] ?? 0)
+    }
     return cfg as unknown as TerrainConfig
 }
 

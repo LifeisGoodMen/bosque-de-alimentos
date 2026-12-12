@@ -3,9 +3,10 @@ import type { TerrainConfig } from '@/types/map'
 export const BED_COUNT = 27
 
 export interface BedRect {
-    code: string                    // 'C01'..'C27' | 'TOP'
+    code: string                    // 'C01'..'C27' | 'ARM_NE' | 'ARM_SO' | 'TOP'
     label: string
-    role: 'arm' | 'inner' | 'top'   // brazo de la U, interno, cantero del fondo
+    role: 'arm' | 'inner' | 'top'   // cortina vertical de la U, cantero numerado, cortina horizontal
+    side?: 'ne' | 'so' | 'no'       // solo en las cortinas: NOR-ESTE, SUR-OESTE, NOR-OESTE
     x: number; y: number            // esquina superior izquierda (m), y crece hacia abajo
     w: number; h: number
 }
@@ -21,7 +22,11 @@ export interface Layout {
 export function computeLayout(c: TerrainConfig): Layout {
     const bw = c.bed_width_m
     const pw = c.path_width_m
-    const blockW = BED_COUNT * bw + (BED_COUNT - 1) * pw
+    // La U es más grande que el resto: cortinas más anchas y caminos laterales más amplios
+    const armW = c.u_bed_width_m || 1.8
+    const sideGap = c.u_path_width_m || 1.2
+    const innerBlockW = BED_COUNT * bw + (BED_COUNT - 1) * pw
+    const blockW = 2 * armW + 2 * sideGap + innerBlockW
     const armLen = c.top_bed_thickness_m + c.top_gap_m + c.bed_length_m
 
     // El cerco es la referencia: arranca en (0,0) y se calcula desde los canteros
@@ -33,24 +38,36 @@ export function computeLayout(c: TerrainConfig): Layout {
     const blockX = fenceX + c.fence_margin_side_m
     const topY = fenceY + c.fence_margin_top_m
     const innerY = topY + c.top_bed_thickness_m + c.top_gap_m
+    const innerX = blockX + armW + sideGap
 
     const beds: BedRect[] = []
+    // Canteros numerados de derecha a izquierda: 1 = junto a la cortina NOR-ESTE, 27 = junto a la SUR-OESTE
     for (let i = 1; i <= BED_COUNT; i++) {
-        const isArm = i === 1 || i === BED_COUNT
         beds.push({
             code: `C${String(i).padStart(2, '0')}`,
             label: String(i),
-            role: isArm ? 'arm' : 'inner',
-            x: blockX + (i - 1) * (bw + pw),
-            y: isArm ? topY : innerY,
+            role: 'inner',
+            x: innerX + (BED_COUNT - i) * (bw + pw),
+            y: innerY,
             w: bw,
-            h: isArm ? armLen : c.bed_length_m,
+            h: c.bed_length_m,
         })
     }
-    beds.push({
-        code: 'TOP', label: 'Cantero del fondo', role: 'top',
-        x: blockX, y: topY, w: blockW, h: c.top_bed_thickness_m,
-    })
+    // Cortinas de viento de la U invertida: no llevan número
+    beds.push(
+        {
+            code: 'ARM_NE', label: 'Cortina NOR-ESTE', role: 'arm', side: 'ne',
+            x: blockX + blockW - armW, y: topY, w: armW, h: armLen,
+        },
+        {
+            code: 'ARM_SO', label: 'Cortina SUR-OESTE', role: 'arm', side: 'so',
+            x: blockX, y: topY, w: armW, h: armLen,
+        },
+        {
+            code: 'TOP', label: 'Cortina NOR-OESTE', role: 'top', side: 'no',
+            x: blockX, y: topY, w: blockW, h: c.top_bed_thickness_m,
+        },
+    )
 
     const cx = fenceX + fenceW / 2
     const fenceBottom = fenceY + fenceH
@@ -79,7 +96,10 @@ export function bedPointToTerrain(bed: BedRect, lateral_m: number, along_m: numb
 
 
 export function bedLabel(code: string) {
-    return code === 'TOP' ? 'Cantero del fondo' : `Cantero ${Number(code.slice(1))}`
+    if (code === 'ARM_NE') return 'Cortina de viento NOR-ESTE'
+    if (code === 'ARM_SO') return 'Cortina de viento SUR-OESTE'
+    if (code === 'TOP') return 'Cortina de viento NOR-OESTE'
+    return `Cantero ${Number(code.slice(1))}`
 }
 
 

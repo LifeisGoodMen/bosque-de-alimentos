@@ -11,6 +11,7 @@ const LIMITS: Record<(typeof TERRAIN_NUMERIC_KEYS)[number], [number, number]> = 
     door_gap_m: [0, 20], door_width_m: [0.5, 20],
     bed_width_m: [0.3, 5], bed_length_m: [1, 200],
     top_bed_thickness_m: [0.3, 5], path_width_m: [0.1, 5], top_gap_m: [0, 10],
+    u_bed_width_m: [0.3, 5], u_path_width_m: [0.1, 5],
 }
 
 export type SaveState = { ok?: boolean; error?: string }

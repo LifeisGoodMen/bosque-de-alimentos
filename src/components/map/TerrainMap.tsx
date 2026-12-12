@@ -45,11 +45,13 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 function bedTitle(b: BedRect) {
-    if (b.role === 'top') return 'Cantero del fondo (U invertida)'
-    const n = Number(b.code.slice(1))
-    return b.role === 'arm'
-        ? `Cantero ${n} (brazo ${n === 1 ? 'izquierdo' : 'derecho'} de la U)`
-        : `Cantero ${n}`
+    if (b.role === 'arm') {
+        return b.side === 'ne'
+            ? 'Cortina de viento NOR-ESTE (brazo derecho de la U)'
+            : 'Cortina de viento SUR-OESTE (brazo izquierdo de la U)'
+    }
+    if (b.role === 'top') return 'Cortina de viento NOR-OESTE (U invertida)'
+    return `Cantero ${Number(b.code.slice(1))}`
 }
 
 /** Pin dibujado en píxeles con la punta en (0,0). El padre lo escala con 1/zoom. */
@@ -71,6 +73,22 @@ function PinShape({ color, star, selected, dashed }: {
                 <circle cy={-22} r={4.5} fill="var(--ivory)" pointerEvents="none" />
             )}
         </>
+    )
+}
+
+/** Brújula fija sobre el mapa: en el dibujo el norte queda hacia la esquina superior derecha. */
+function Compass() {
+    return (
+        <div aria-hidden
+            className="pointer-events-none absolute right-2 top-[13.75rem] z-10 grid h-11 w-11 place-items-center rounded-full border border-line bg-ivory/85 shadow-sm">
+            <svg viewBox="-20 -20 40 40" className="h-9 w-9">
+                <g transform="rotate(45)">
+                    <path d="M0 -14 L3.6 0 L0 3 L-3.6 0 Z" fill="var(--tomato)" stroke="var(--ivory)" strokeWidth="0.9" />
+                    <path d="M0 14 L3.6 0 L0 -3 L-3.6 0 Z" fill="var(--muted)" stroke="var(--ivory)" strokeWidth="0.9" />
+                    <text y="-15.5" fontSize="7" fontWeight={700} textAnchor="middle" fill="var(--ink)">N</text>
+                </g>
+            </svg>
+        </div>
     )
 }
 
@@ -215,6 +233,7 @@ export function TerrainMap({
 
     const selectedBed = selectedBedCode ? bedByCode.get(selectedBedCode) : undefined
     const { fence, door } = layout
+    const numberedCount = layout.beds.filter((b) => b.role === 'inner').length
     const draftBed = draft ? bedByCode.get(draft.bedCode) : undefined
     const anchor = draft && draftBed ? bedPointToTerrain(draftBed, draft.lateral, draft.along) : null
     const pinAnchor = pinDraft ? pinToTerrain(layout, pinDraft.x, pinDraft.y) : null
@@ -273,18 +292,24 @@ export function TerrainMap({
                             ))}
                             {layout.beds.map((b) => (
                                 <rect key={`f-${b.code}`} x={b.x} y={b.y} width={b.w} height={b.h}
-                                    fill={config.bed_color} className={placing || placingPin ? 'cursor-crosshair' : 'cursor-pointer'}
+                                    fill={b.role === 'inner' ? config.bed_color : 'var(--curtain-fill)'}
+                                    className={placing || placingPin ? 'cursor-crosshair' : 'cursor-pointer'}
                                     onClick={(e) => handle(e, () => setSelectedBedCode(b.code))} />
                             ))}
 
-                            {/* Números de cantero (cerca de la puerta, donde along = 0) */}
-                            {layout.beds.map((b) =>
+                            {/* Nombres de las cortinas de viento de la U (no llevan número) */}
+                            {layout.beds.filter((b) => b.role !== 'inner').map((b) =>
                                 b.role === 'top' ? (
-                                    <text key={`t-${b.code}`} x={b.x + b.w / 2} y={b.y + b.h / 2 + 0.2} fontSize={0.55}
-                                        textAnchor="middle" fill="var(--bark)" pointerEvents="none">{b.label}</text>
+                                    <text key={`n-${b.code}`} x={b.x + b.w / 2} y={b.y + b.h / 2 + 0.2} fontSize={0.6}
+                                        letterSpacing={0.15} textAnchor="middle" fill="var(--bark)" pointerEvents="none">
+                                        CORTINA NOR-OESTE
+                                    </text>
                                 ) : (
-                                    <text key={`t-${b.code}`} x={b.x + b.w / 2} y={b.y + b.h - 0.4} fontSize={0.65}
-                                        textAnchor="middle" fill="var(--bark)" pointerEvents="none">{b.label}</text>
+                                    <text key={`n-${b.code}`} fontSize={0.55} letterSpacing={0.12} textAnchor="middle"
+                                        fill="var(--bark)" pointerEvents="none"
+                                        transform={`translate(${b.x + b.w / 2} ${b.y + b.h / 2}) rotate(-90)`}>
+                                        {b.side === 'ne' ? 'CORTINA NOR-ESTE' : 'CORTINA SUR-OESTE'}
+                                    </text>
                                 )
                             )}
 
@@ -372,6 +397,25 @@ export function TerrainMap({
                                 )
                             })}
 
+                            {/* Carteles de estaca: número de cada cantero, debajo del extremo de la puerta */}
+                            {layout.beds.filter((b) => b.role === 'inner').map((b) => {
+                                const w = Math.min(b.w * 0.8, 26 / view.k)   // nunca más ancho que el cantero
+                                const h = w * 0.62
+                                const cx = b.x + b.w / 2
+                                const top = b.y + b.h + h * 0.35
+                                return (
+                                    <g key={`sign-${b.code}`} pointerEvents="none">
+                                        <line x1={cx} y1={b.y + b.h} x2={cx} y2={top} stroke="var(--stake-post)"
+                                            strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                                        <rect x={cx - w / 2} y={top} width={w} height={h} rx={h * 0.18}
+                                            fill="var(--stake-wood)" stroke="var(--stake-edge)" strokeWidth={1.2}
+                                            vectorEffect="non-scaling-stroke" />
+                                        <text x={cx} y={top + h * 0.73} fontSize={h * 0.72} fontWeight={700}
+                                            textAnchor="middle" fill="var(--stake-ink)">{b.label}</text>
+                                    </g>
+                                )
+                            })}
+
                             {/* Pines de tareas (tamaño constante en pantalla) */}
                             {pins.filter((p) => p.taskId !== hiddenPinId).map((p) => {
                                 const pt = pinToTerrain(layout, p.x_m, p.y_m)
@@ -426,9 +470,12 @@ export function TerrainMap({
                 )}
 
                 <p className="pointer-events-none absolute left-3 top-2 rounded-md bg-ivory/80 px-1.5 text-xs font-medium text-bark">
-                    Cerco {fmt(fence.w)} × {fmt(fence.h)} m · {layout.beds.length} canteros · {plants.length} plantas · {batches.length} lotes
+                    Cerco {fmt(fence.w)} × {fmt(fence.h)} m · {numberedCount} canteros · 3 cortinas de viento
+                    {` · ${plants.length} plantas · ${batches.length} lotes`}
                     {pins.length > 0 && ` · ${pins.length} pines`}
                 </p>
+
+                <Compass />
 
                 {children}
 

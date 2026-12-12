@@ -81,11 +81,14 @@ create table public.terrain_config (
   door_width_m         numeric(5,2) not null default 3.00 check (door_width_m > 0),
   fence_margin_side_m  numeric(5,2) not null default 1.00 check (fence_margin_side_m >= 0),
   fence_margin_top_m   numeric(5,2) not null default 1.00 check (fence_margin_top_m >= 0),
+  -- La U invertida (cortinas de viento) es más grande que los canteros internos
+  u_bed_width_m        numeric(5,2) not null default 1.80 check (u_bed_width_m > 0),
+  u_path_width_m       numeric(5,2) not null default 1.20 check (u_path_width_m > 0),
   bed_color            text not null default '#d8c08a' check (bed_color ~* '^#[0-9a-f]{6}$'),
   updated_at           timestamptz not null default now()
 );
 
--- beds: un cantero por fila (C01…C27 y TOP). La posición NO se guarda: se calcula en el código.   [V]
+-- beds: un cantero por fila (C01…C27 numerados de derecha a izquierda, ARM_NE/ARM_SO y TOP). La posición NO se guarda: se calcula en el código.   [V]
 create table public.beds (
   id            uuid primary key default gen_random_uuid(),
   code          text not null unique,
@@ -710,12 +713,15 @@ grant delete                                        on public.news_replies to au
 insert into public.terrain_config (id, width_m, length_m, bed_width_m, bed_length_m, top_bed_thickness_m)
 values (1, 58, 44, 1.2, 35, 1.2);
 
--- Los 28 canteros: C01…C27 (verticales) y TOP (el del fondo, en U invertida)
+-- Los 27 canteros numerados: C01…C27, de derecha a izquierda dentro de la U
 insert into public.beds (code, name, kind, width_m, length_m, sort_order)
 select 'C' || lpad(n::text, 2, '0'), 'Cantero ' || n, 'vertical', 1.2, 10, n
 from generate_series(1, 27) n;
-insert into public.beds (code, name, kind, width_m, length_m, thickness_m, sort_order)
-values ('TOP', 'Cantero superior (U invertida)', 'top_u', 48, 6, 1.2, 0);
+-- Las 3 cortinas de viento de la U invertida (no llevan número)
+insert into public.beds (code, name, kind, width_m, length_m, thickness_m, sort_order) values
+  ('ARM_NE', 'Cortina de viento NOR-ESTE', 'vertical', 1.8, 12, null, 0),
+  ('ARM_SO', 'Cortina de viento SUR-OESTE', 'vertical', 1.8, 12, null, 0),
+  ('TOP',    'Cortina de viento NOR-OESTE', 'top_u',   48,  6, 1.2, 0);
 
 -- Categorías de ejemplo (ajustalas a gusto desde la web: 🗂 Categorías)
 insert into public.plant_categories (name, sort_order) values

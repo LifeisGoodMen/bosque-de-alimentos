@@ -13,12 +13,15 @@ export interface TerrainConfig {
     top_bed_thickness_m: number
     path_width_m: number
     top_gap_m: number
+    u_bed_width_m: number        // ancho de las cortinas verticales de la U
+    u_path_width_m: number       // camino vertical entre las cortinas y los canteros 1 y 27
     bed_color: string
 }
 
 export const TERRAIN_NUMERIC_KEYS = [
     'width_m', 'length_m', 'fence_margin_side_m', 'fence_margin_top_m', 'door_gap_m',
     'door_width_m', 'bed_width_m', 'bed_length_m', 'top_bed_thickness_m', 'path_width_m', 'top_gap_m',
+    'u_bed_width_m', 'u_path_width_m',
 ] as const
 
 export interface PlantCategory {

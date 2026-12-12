@@ -19,8 +19,10 @@ const FIELDS: { title: string; items: { key: NumKey; label: string; hint?: strin
             { key: 'bed_width_m', label: 'Ancho de cantero (m)', hint: '1,20' },
             { key: 'bed_length_m', label: 'Largo de canteros internos (m)', hint: '35' },
             { key: 'path_width_m', label: 'Camino entre canteros (m)', hint: '0,80' },
-            { key: 'top_bed_thickness_m', label: 'Grosor cantero del fondo (m)' },
-            { key: 'top_gap_m', label: 'Camino entre U y canteros internos (m)', hint: '≈ 1 m' },
+            { key: 'top_bed_thickness_m', label: 'Grosor cortina NOR-OESTE (m)' },
+            { key: 'u_bed_width_m', label: 'Ancho cortinas NOR-ESTE / SUR-OESTE (m)', hint: '1,80' },
+            { key: 'top_gap_m', label: 'Camino U a canteros, fondo (m)', hint: '≈ 1 m' },
+            { key: 'u_path_width_m', label: 'Camino cortinas a canteros 1 y 27 (m)', hint: '1,20' },
         ]
     },
 ]

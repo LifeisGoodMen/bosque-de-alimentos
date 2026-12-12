@@ -36,6 +36,11 @@
   /* ---- C2) MAPA ---- */
   --grass:    #DCE7CB;  /* el campo alrededor del cerco */
   --bed-edge: #A8915C;  /* borde de los canteros */
+  --stake-wood: #EBD9B4;  /* cartel de estaca del cantero: madera clara */
+  --stake-edge: #B8935F;  /* borde del cartel */
+  --stake-ink:  #1E1710;  /* número del cantero sobre el cartel */
+  --stake-post: #8B6F47;  /* poste que sostiene el cartel */
+  --curtain-fill: color-mix(in srgb, var(--forest) 22%, var(--straw)); /* cortinas de viento de la U */
   --select:   var(--river); /* selección en el mapa (cantero, planta, lote, pin) */
 
   /* ---- D) SIGNIFICADO: qué color usa cada estado de tarea ----
