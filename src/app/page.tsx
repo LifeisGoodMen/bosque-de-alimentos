@@ -32,6 +32,15 @@ export default async function Home() {
       </header>
 
       <NavLinks showTasks={access.view} showAdmin={hasUserManagement(profile)} />
+
+      <footer className="flex justify-center gap-6 pt-2 text-sm text-stone-600">
+        <Link href="/privacidad" className="flex min-h-11 items-center underline hover:text-forest">
+          Privacidad
+        </Link>
+        <Link href="/terminos" className="flex min-h-11 items-center underline hover:text-forest">
+          Términos
+        </Link>
+      </footer>
     </main>
   )
 }

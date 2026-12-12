@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Bosque de Alimentos">
+  <rect width="512" height="512" rx="112" fill="#234E36"/>
+  <rect x="238" y="286" width="36" height="120" rx="16" fill="#5C4033"/>
+  <circle cx="256" cy="176" r="98" fill="#D8BE8A"/>
+  <circle cx="176" cy="220" r="66" fill="#D8BE8A"/>
+  <circle cx="336" cy="220" r="66" fill="#D8BE8A"/>
+  <circle cx="218" cy="150" r="14" fill="#D96B27"/>
+  <circle cx="298" cy="200" r="14" fill="#D96B27"/>
+  <circle cx="250" cy="238" r="11" fill="#D96B27"/>
+</svg>

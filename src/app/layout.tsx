@@ -21,6 +21,7 @@ export const metadata: Metadata = {
     template: "%s · Bosque de Alimentos",
   },
   description: "Mapa, tareas y comentarios de nuestro bosque de alimentos agroecológico.",
+  icons: { icon: "/logo.svg", shortcut: "/logo.svg", apple: "/logo.svg" },
 };
 
 export const viewport: Viewport = {
