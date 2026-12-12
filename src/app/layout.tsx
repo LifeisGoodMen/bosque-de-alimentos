@@ -15,6 +15,10 @@ const body = Nunito_Sans({
   display: "swap",
 });
 
+// Token de verificación de Google Search Console (método "Etiqueta HTML").
+// Pegá acá el valor del atributo content que te da Search Console.
+const GOOGLE_SITE_VERIFICATION = "hN_7InF8ltvGwq5fCzmYF1xxLIz79XYXIDbImtGBtjo";
+
 export const metadata: Metadata = {
   title: {
     default: "Bosque de Alimentos",
@@ -22,6 +26,9 @@ export const metadata: Metadata = {
   },
   description: "Mapa, tareas y comentarios de nuestro bosque de alimentos agroecológico.",
   icons: { icon: "/logo.svg", shortcut: "/logo.svg", apple: "/logo.svg" },
+  ...(GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
 
 export const viewport: Viewport = {
