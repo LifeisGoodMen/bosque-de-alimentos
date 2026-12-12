@@ -1,0 +1,35 @@
+# Reglas y Estándares del Proyecto
+
+## 1. Idioma y Comunicación
+- Responde siempre en español claro y conciso.
+- Nombres de variables, funciones, componentes, tipos, rutas y commits en inglés; textos visibles de la UI y comentarios complejos en español cuando aporte claridad.
+- Al terminar una tarea, resume únicamente los archivos creados/modificados y el resultado, sin explicaciones largas.
+
+## 2. Eficiencia y Uso de Tokens (Crítico)
+- Lee solo los archivos estrictamente necesarios para la tarea. No explores `node_modules`, `.next`, `.git` ni carpetas no relacionadas.
+- Revisa `notas/` y `supabase/schema.sql` solo cuando necesites confirmar el esquema de base de datos, flujos o convenciones del proyecto.
+- Haz ediciones quirúrgicas: modifica únicamente las líneas necesarias sin reescribir archivos enteros ni reformatear código sin tocar.
+- No instales dependencias nuevas (`npm install`) sin pedir confirmación previa en modo Plan.
+
+## 3. Estructura y Arquitectura del Proyecto
+- **Rutas (`src/app/`):** `page.tsx`, `login/`, `auth/callback/route.ts`, `auth/signout/route.ts`, `admin/` (incluyendo `admin/layout.tsx` y `admin/users/`), `mapa/`, `noticias/` (y `[id]/`), `tareas/` y `comentarios/`.
+- **Lógica y consultas (`src/lib/`):** Separa queries, mutations/actions, formatos y constantes por dominio en `src/lib/map/`, `src/lib/news/`, `src/lib/tasks/`, `src/lib/comments/`, junto con `src/lib/auth.ts` y `src/config/beds.ts`.
+- **Componentes (`src/components/`):** Mantén componentes compartidos como `NavLinks.tsx` y `PageHeader.tsx` en la raíz de `src/components/`, y componentes por módulo en `map/`, `news/`, `tasks/` y `comments/`.
+- **Tipos (`src/types/`):** Centraliza y reutiliza los tipos de `index.ts`, `map.ts`, `news.ts`, `tasks.ts` y `comments.ts` evitando duplicarlos o usar `any`.
+- **Next.js (App Router):** Usa Server Components por defecto; agrega `'use client'` solo cuando haya estado, efectos, eventos del navegador o APIs de cliente.
+
+## 4. Supabase y Autenticación
+- **Clientes Supabase:** Usa `@/lib/supabase/client` en cliente, `@/lib/supabase/server` en servidor y `@/lib/supabase/proxy` junto con `src/proxy.ts` para la gestión de sesión/proxy.
+- **Auth y permisos:** Apóyate en `src/lib/auth.ts` y en las rutas de `src/app/auth/` y `src/app/admin/` para validar usuarios, roles y permisos. Nunca expongas claves secretas ni service keys en el código de cliente.
+- **Base de datos:** Respeta las tablas, relaciones y políticas definidas en `supabase/schema.sql` y documentadas en `notas/04-base-datos.md`.
+
+## 5. Estilos con Tailwind CSS
+- Usa utilidades de Tailwind CSS y respeta los estilos globales en `src/app/globals.css` con enfoque responsivo (`mobile-first`).
+
+## 6. Flujo de Trabajo y Verificación
+- En modo **Plan**, indica primero los archivos a crear/editar y los pasos propuestos antes de hacer cambios.
+- Tras cambios relevantes, corre `npm run lint` o `npx tsc --noEmit` para validar tipos y lint antes de cerrar la tarea.
+- Nunca borres archivos, tablas ni políticas de seguridad sin confirmación explícita.
+
+
+
