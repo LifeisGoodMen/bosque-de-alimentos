@@ -17,6 +17,7 @@ import { PlantDetail } from './PlantDetail'
 import { BatchForm } from './BatchForm'
 import { BatchDetail } from './BatchDetail'
 import { CategoriesPanel } from './CategoriesPanel'
+import { FilterPanel } from './FilterPanel'
 import { SpeciesPanel } from './SpeciesPanel'
 import { PinDetail } from './PinDetail'
 import { PinPlacePanel } from './PinPlacePanel'
@@ -84,6 +85,7 @@ export function MapView({
     const [speciesOpen, setSpeciesOpen] = useState(false)
     const [removeMode, setRemoveMode] = useState(false)
     const [filtersOpen, setFiltersOpen] = useState(false)
+    const [menuOpen, setMenuOpen] = useState(false)
     const [terrainOpen, setTerrainOpen] = useState(false)
     const [filterCats, setFilterCats] = useState<string[]>([])
     const [filterTags, setFilterTags] = useState<string[]>([])
@@ -142,6 +144,19 @@ export function MapView({
         setSelected(null)
         setPinForm({ taskId: t.id, x: fmtNum(t.pin.x_m), y: fmtNum(t.pin.y_m) })
     }
+
+    // Acciones de gestión: Filtros queda siempre visible; estas van al menú si hay más de una
+    const manageActions: { key: string; label: string; onClick: () => void }[] = [
+        ...(canManageMap ? [
+            { key: 'plant', label: '＋ Planta', onClick: startNewPlant },
+            { key: 'batch', label: '＋ Línea / lote', onClick: startNewBatch },
+            { key: 'species', label: '🌿 Especies', onClick: () => { closePanels(); setSelected(null); setSpeciesOpen(true) } },
+            { key: 'cats', label: '🗂 Categorías', onClick: () => { closePanels(); setSelected(null); setCatsOpen(true) } },
+        ] : []),
+        ...(canEdit ? [
+            { key: 'terrain', label: '⚙ Terreno', onClick: () => { closePanels(); setSelected(null); setTerrainOpen(true) } },
+        ] : []),
+    ]
 
     // Al terminar de ubicar, se limpia el ?ubicar= de la URL para que un refresh no lo reabra
     const finishPlacing = () => {
@@ -266,66 +281,49 @@ export function MapView({
                 <TerrainEditor saved={config} draft={draftCfg} onChange={setDraftCfg} onClose={() => setTerrainOpen(false)} />
             )}
 
-            {/* Barra superior: una sola fila con scroll horizontal */}
+            {/* Barra superior: Filtros siempre visible; el resto en un menú si hay más de una acción */}
             <div data-no-zoom {...stop}
-                className="absolute inset-x-2 top-7 z-10 flex touch-pan-x items-center gap-2 overflow-x-auto pb-1">
-                <button onClick={() => setFiltersOpen((o) => !o)}
+                className="absolute inset-x-2 top-7 z-10 flex items-center gap-2">
+                <button onClick={() => { setFiltersOpen((o) => !o); setMenuOpen(false) }}
                     className={`${tbtn} ${filtering ? 'ring-2 ring-river' : ''}`}>
                     ⚙ Filtros{filtering ? ` (${filterCats.length + filterTags.length})` : ''} {filtersOpen ? '▲' : '▼'}
                 </button>
-                {canManageMap && (
-                    <>
-                        <button onClick={startNewPlant} className={tbtn}>＋ Planta</button>
-                        <button onClick={startNewBatch} className={tbtn}>＋ Línea / lote</button>
-                        <button onClick={() => { closePanels(); setSelected(null); setSpeciesOpen(true) }} className={tbtn}>🌿 Especies</button>
-                        <button onClick={() => { closePanels(); setSelected(null); setCatsOpen(true) }} className={tbtn}>🗂 Categorías</button>
-                    </>
+                {manageActions.length === 1 && (
+                    <button onClick={manageActions[0].onClick} className={tbtn}>{manageActions[0].label}</button>
                 )}
-                {canEdit && (
-                    <button onClick={() => { closePanels(); setSelected(null); setTerrainOpen(true) }} className={tbtn}>⚙ Terreno</button>
+                {manageActions.length > 1 && (
+                    <button onClick={() => { setMenuOpen((o) => !o); setFiltersOpen(false) }} className={tbtn} aria-expanded={menuOpen}>
+                        ☰ Menú {menuOpen ? '▲' : '▼'}
+                    </button>
                 )}
             </div>
 
-            {/* Desplegable de filtros */}
-            {filtersOpen && (
-                <div data-no-zoom {...stop}
-                    className="absolute left-2 top-[4.75rem] z-20 max-h-[55%] w-[min(20rem,calc(100%-4rem))] touch-pan-y space-y-3 overflow-y-auto rounded-2xl border border-line bg-ivory p-3 text-ink shadow-xl">
-                    <div className="flex items-center justify-between">
-                        <h2 className="font-display text-lg font-semibold">Filtros</h2>
-                        <button onClick={() => setFiltersOpen(false)} className="h-11 w-11 text-xl text-stone-500 hover:text-ink" aria-label="Cerrar filtros">✕</button>
+            {/* Menú desplegable de acciones de gestión */}
+            {menuOpen && manageActions.length > 1 && (
+                <>
+                    <div data-no-zoom {...stop} className="absolute inset-0 z-20" onClick={() => setMenuOpen(false)} />
+                    <div data-no-zoom {...stop}
+                        className="absolute left-2 top-[4.75rem] z-30 w-56 overflow-hidden rounded-2xl border border-line bg-ivory p-1.5 text-ink shadow-xl">
+                        {manageActions.map((a) => (
+                            <button key={a.key} onClick={() => { setMenuOpen(false); a.onClick() }}
+                                className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm font-semibold hover:bg-paper">
+                                {a.label}
+                            </button>
+                        ))}
                     </div>
+                </>
+            )}
 
-                    <section className="space-y-1.5">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Categorías</h3>
-                        <div className="flex flex-wrap gap-1.5">
-                            {categories.map((c) => (
-                                <button key={c.id} onClick={() => setFilterCats(toggle(filterCats, c.id))}
-                                    className={`flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-ivory px-3 text-sm font-medium ${filterCats.includes(c.id) ? 'ring-2 ring-river' : ''}`}>
-                                    {c.name}
-                                </button>
-                            ))}
-                        </div>
-                    </section>
-
-                    {allTags.length > 0 && (
-                        <section className="space-y-1.5">
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-bark">Etiquetas</h3>
-                            <div className="flex flex-wrap gap-1.5">
-                                {allTags.map((t) => (
-                                    <button key={t} onClick={() => setFilterTags(toggle(filterTags, t))}
-                                        className={`min-h-10 rounded-lg bg-straw-2/60 px-3 text-sm font-medium text-bark ${filterTags.includes(t) ? 'ring-2 ring-river' : ''}`}>
-                                        #{t}
-                                    </button>
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
-                    {filtering && (
-                        <button onClick={() => { setFilterCats([]); setFilterTags([]) }}
-                            className="btn w-full text-sm">Limpiar filtros</button>
-                    )}
-                </div>
+            {/* Filtros: acordeón + buscador */}
+            {filtersOpen && (
+                <FilterPanel
+                    categories={categories} allTags={allTags}
+                    filterCats={filterCats} filterTags={filterTags}
+                    onToggleCat={(id) => setFilterCats(toggle(filterCats, id))}
+                    onToggleTag={(t) => setFilterTags(toggle(filterTags, t))}
+                    onClear={() => { setFilterCats([]); setFilterTags([]) }}
+                    onClose={() => setFiltersOpen(false)}
+                />
             )}
 
             {/* Panel inferior en el teléfono / lateral en computadora (uno a la vez) */}

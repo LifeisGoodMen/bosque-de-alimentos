@@ -63,15 +63,20 @@ export function BatchDetail({ batch, species, category, canManage, removeMode, o
             <SpeciesInfo species={species} category={category} />
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-stone-500">Plantas</dt>
-                <dd><b>{total - removed}</b> de {total}{removed > 0 && ` (${removed} quitadas)`}</dd>
-                <dt className="text-stone-500">Líneas</dt>
-                <dd>{batch.lines} × {batch.quantity} cada {fmtNum(batch.spacing_m)} m</dd>
-                {batch.lines === 2 && (<><dt className="text-stone-500">Entre líneas</dt><dd>{fmtNum(batch.line_gap_m)} m</dd></>)}
                 <dt className="text-stone-500">Ubicación</dt><dd>{bedLabel(batch.bed_code)}</dd>
-                <dt className="text-stone-500">Tramo</dt><dd>de {fmtNum(b.alongMin)} a {fmtNum(b.alongMax)} m</dd>
-                <dt className="text-stone-500">Lateral</dt><dd>{signed(batch.lateral_m)}</dd>
+                <dt className="text-stone-500">Separación</dt><dd>{fmtNum(batch.spacing_m)} m entre plantas</dd>
                 <dt className="text-stone-500">Plantado</dt><dd>{batch.planted_at ? fmtDate(batch.planted_at) : 'sin fecha'}</dd>
+                {canManage && (
+                    <>
+                        <dt className="text-stone-500">Plantas</dt>
+                        <dd><b>{total - removed}</b> de {total}{removed > 0 && ` (${removed} quitadas)`}</dd>
+                        <dt className="text-stone-500">Líneas</dt>
+                        <dd>{batch.lines} × {batch.quantity} cada {fmtNum(batch.spacing_m)} m</dd>
+                        {batch.lines === 2 && (<><dt className="text-stone-500">Entre líneas</dt><dd>{fmtNum(batch.line_gap_m)} m</dd></>)}
+                        <dt className="text-stone-500">Tramo</dt><dd>de {fmtNum(b.alongMin)} a {fmtNum(b.alongMax)} m</dd>
+                        <dt className="text-stone-500">Lateral</dt><dd>{signed(batch.lateral_m)}</dd>
+                    </>
+                )}
             </dl>
 
             {batch.notes && <p className="whitespace-pre-wrap text-sm text-stone-700">{batch.notes}</p>}

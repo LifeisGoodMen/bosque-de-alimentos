@@ -63,10 +63,14 @@ export function PlantDetail({ plant, species, category, canManage, onEdit, onClo
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                 <dt className="text-stone-500">Ubicación</dt><dd>{bedLabel(plant.bed_code)}</dd>
-                <dt className="text-stone-500">Lateral</dt><dd>{signed(plant.lateral_m)}</dd>
-                <dt className="text-stone-500">A lo largo</dt><dd>{fmtNum(plant.along_m)} m</dd>
                 <dt className="text-stone-500">Plantada</dt>
                 <dd>{plant.planted_at ? fmtDate(plant.planted_at) : 'sin fecha'}</dd>
+                {canManage && (
+                    <>
+                        <dt className="text-stone-500">Lateral</dt><dd>{signed(plant.lateral_m)}</dd>
+                        <dt className="text-stone-500">A lo largo</dt><dd>{fmtNum(plant.along_m)} m</dd>
+                    </>
+                )}
             </dl>
 
             {plant.notes && <p className="whitespace-pre-wrap rounded-lg bg-paper p-2.5 text-sm text-stone-700">{plant.notes}</p>}

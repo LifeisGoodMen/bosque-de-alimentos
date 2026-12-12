@@ -341,7 +341,8 @@ export function TerrainMap({
                                 const rh = Math.abs(p1.y - p2.y) + pad * 2
 
                                 return (
-                                    <g key={b.id} opacity={dimmed.has(b.id) ? 0.15 : 1}>
+                                    <g key={b.id} opacity={dimmed.has(b.id) ? 0.15 : 1}
+                                        pointerEvents={dimmed.has(b.id) ? 'none' : undefined}>
                                         {!editing && (
                                             <rect x={rx} y={ry} width={rw} height={rh} fill="transparent" className="cursor-pointer"
                                                 onClick={(e) => handle(e, () => onSelect({ kind: 'batch', id: b.id }))} />
@@ -384,7 +385,9 @@ export function TerrainMap({
                                 const isSel = selected?.kind === 'plant' && selected.id === p.id
                                 const rd = isSel ? Math.max(r * 1.6, 4 / view.k) : r   // más grande al seleccionarla
                                 return (
-                                    <g key={p.id} className="cursor-pointer" opacity={dimmed.has(p.id) ? 0.15 : 1}
+                                    <g key={p.id} className={dimmed.has(p.id) ? '' : 'cursor-pointer'}
+                                        opacity={dimmed.has(p.id) ? 0.15 : 1}
+                                        pointerEvents={dimmed.has(p.id) ? 'none' : undefined}
                                         onClick={(e) => handle(e, () => onSelect({ kind: 'plant', id: p.id }))}>
                                         <circle cx={pt.x} cy={pt.y} r={Math.max(rd * 1.6, 5 / view.k)} fill="transparent" />
                                         <circle cx={pt.x} cy={pt.y} r={rd} fill={speciesColor.get(p.species_id) || 'var(--muted)'}
@@ -404,14 +407,18 @@ export function TerrainMap({
                                 const cx = b.x + b.w / 2
                                 const top = b.y + b.h + h * 0.35
                                 return (
-                                    <g key={`sign-${b.code}`} pointerEvents="none">
+                                    <g key={`sign-${b.code}`} className="cursor-pointer"
+                                        onClick={(e) => handle(e, () => setSelectedBedCode(b.code))}>
+                                        {/* Zona táctil generosa debajo del cantero: tocar el cartel lo selecciona */}
+                                        <rect x={cx - Math.max(w, 36 / view.k) / 2} y={b.y + b.h} width={Math.max(w, 36 / view.k)}
+                                            height={Math.max(top + h + 6 / view.k - (b.y + b.h), 36 / view.k)} fill="transparent" />
                                         <line x1={cx} y1={b.y + b.h} x2={cx} y2={top} stroke="var(--stake-post)"
-                                            strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                                            strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                                         <rect x={cx - w / 2} y={top} width={w} height={h} rx={h * 0.18}
                                             fill="var(--stake-wood)" stroke="var(--stake-edge)" strokeWidth={1.2}
-                                            vectorEffect="non-scaling-stroke" />
+                                            vectorEffect="non-scaling-stroke" pointerEvents="none" />
                                         <text x={cx} y={top + h * 0.73} fontSize={h * 0.72} fontWeight={700}
-                                            textAnchor="middle" fill="var(--stake-ink)">{b.label}</text>
+                                            textAnchor="middle" fill="var(--stake-ink)" pointerEvents="none">{b.label}</text>
                                     </g>
                                 )
                             })}

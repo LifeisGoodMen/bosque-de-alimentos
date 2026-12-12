@@ -15,6 +15,7 @@ export function SpeciesInfo({ species, category }: { species: Species | undefine
             {category && (
                 <span className="inline-flex rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-semibold">{category.name}</span>
             )}
+            {species.notes && <p className="whitespace-pre-wrap text-sm text-stone-700">{species.notes}</p>}
             {species.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                     {species.tags.map((t) => (
@@ -22,7 +23,6 @@ export function SpeciesInfo({ species, category }: { species: Species | undefine
                     ))}
                 </div>
             )}
-            {species.notes && <p className="whitespace-pre-wrap text-sm text-stone-700">{species.notes}</p>}
         </div>
     )
 }
